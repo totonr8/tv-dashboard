@@ -44,9 +44,9 @@
       }
     }
     if (k === 'rain' || k === 'heavyrain') {
-      // かおのある 傘（雲・おひさまと おなじ タッチ）。雨＝ピンク、大雨＝あお
+      // かおのある 傘（雲・おひさまと おなじ タッチ）。雨＝あお、大雨＝こいあお
       var hv = k === 'heavyrain';
-      var fill = hv ? '#4A90E2' : '#FF8FB1', line = hv ? '#2A62A8' : '#E0507E';
+      var fill = hv ? '#2F64B8' : '#5AA9F0', line = hv ? '#1A3F80' : '#2F7FC8';
       var drops = hv ? [[22, 86], [98, 84], [16, 104], [86, 104], [104, 102]] : [[26, 88], [96, 88], [88, 106]];
       drops.forEach(function (d) { o.push('<path d="M' + d[0] + ' ' + d[1] + ' q-6 10 0 15 q6 -5 0 -15z" fill="#2F8BE0"/>'); });
       o.push('<path d="M60 66 V100 Q60 108 52 108 Q45 108 45 101" fill="none" stroke="#8B5A2B" stroke-width="5" stroke-linecap="round"/>');
