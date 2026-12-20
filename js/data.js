@@ -86,6 +86,28 @@
   }
   function span(r) { return r.from + '〜' + r.to + 'じ'; }
 
+  /* いまの時間から あしたの夜（23じ）まで、1時間ごと */
+  function timeline(raw, now) {
+    var H = raw.hourly, out = [];
+    var tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var startKey = ymd(now) + 'T' + pad(now.getHours()), endKey = ymd(tmr) + 'T23';
+    for (var i = 0; i < H.time.length; i++) {
+      var k = H.time[i].slice(0, 13);
+      if (k < startKey || k > endKey) continue;
+      var x = { h: parseInt(H.time[i].slice(11, 13), 10), t: H.temperature_2m[i], pop: H.precipitation_probability[i] || 0, mm: H.precipitation[i] || 0, cat: codeCat(H.weather_code[i]), tomorrow: k.slice(0, 10) !== ymd(now) };
+      var night = x.h >= 18 || x.h < 6;
+      var kind = x.cat;
+      if (kind === 'thunder') kind = 'thunder';
+      else if (kind === 'snow' || ((kind === 'rain' || x.mm >= C.wetPrecipMm) && x.t <= 1)) kind = x.mm >= 3 ? 'heavysnow' : 'snow';
+      else if (kind === 'rain' || x.mm >= C.wetPrecipMm) kind = x.mm >= 20 ? 'heavyrain' : 'rain';
+      else if (night && kind === 'sun') kind = 'moon';
+      else if (night && kind === 'suncloud') kind = 'cloud';
+      x.kind = kind;
+      out.push(x);
+    }
+    return out;
+  }
+
   /* Open-Meteo（＋黄砂・注意報）から画面用データを作る */
   function buildWeather(raw, dust, warn, now) {
     var days = splitDays(raw);
@@ -163,7 +185,7 @@
 
     return {
       today: { kind: kind, label: label, hi: hi, lo: lo, pop: maxPop, umbrella: umb, bike: bike, clothes: clothes(hi), wind: wind, kosa: kosa },
-      chart: chart, week: week
+      chart: chart, week: week, timeline: timeline(raw, now)
     };
   }
 

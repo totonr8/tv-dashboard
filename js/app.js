@@ -152,6 +152,34 @@
       '<circle cx="110" cy="110" r="10" fill="#6B3A10"/></svg>';
   }
 
+  /* ---------- いまから あしたの夜まで（スマホ用・よこスクロール） ---------- */
+  function timelineSvg(tl) {
+    var cw = 64, H = 256, W = tl.length * cw + 16;
+    var mn = Infinity, mx = -Infinity;
+    tl.forEach(function (p) { if (p.t < mn) mn = p.t; if (p.t > mx) mx = p.t; });
+    if (mx - mn < 4) { mx += 2; mn -= 2; }
+    var top = 140, bot = 206;
+    var X = function (i) { return 8 + i * cw + cw / 2; };
+    var Y = function (t) { return bot - (t - mn) * (bot - top) / (mx - mn); };
+    var o = [];
+    tl.forEach(function (p, i) {
+      if (p.h === 0 || i === 0) {
+        var x0 = 8 + i * cw;
+        if (i) o.push('<line x1="' + x0 + '" x2="' + x0 + '" y1="4" y2="' + (H - 4) + '" stroke="#D9A85B" stroke-width="3" stroke-dasharray="6 6"/>');
+        o.push('<text x="' + (x0 + 4) + '" y="20" font-size="18" font-weight="900" fill="#B23A1C">' + (p.tomorrow ? 'あした' : 'きょう') + '</text>');
+      }
+      var night = p.h >= 18 || p.h < 6;
+      if (night) o.push('<rect x="' + (8 + i * cw) + '" y="28" width="' + cw + '" height="' + (H - 32) + '" fill="#2B3A55" opacity="0.07"/>');
+      o.push('<text x="' + X(i) + '" y="46" text-anchor="middle" font-size="20" font-weight="900" fill="#3A2A18">' + p.h + 'じ</text>');
+      o.push('<g transform="translate(' + (X(i) - 24) + ' 54)">' + Art.weatherIcon(p.kind, 48).replace('<svg ', '<svg x="0" y="0" ') + '</g>');
+      o.push('<text x="' + X(i) + '" y="' + (Y(p.t) - 12).toFixed(1) + '" text-anchor="middle" font-size="20" font-weight="900" fill="' + (p.t === mx ? '#C2401E' : (p.t === mn ? '#1F5FA8' : '#3A2A18')) + '">' + Math.round(p.t) + '°</text>');
+      if (p.pop >= 20) o.push('<text x="' + X(i) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="18" font-weight="900" fill="#1F5FA8">' + p.pop + '%</text>');
+    });
+    o.push('<path d="M' + tl.map(function (p, i) { return X(i) + ' ' + Y(p.t).toFixed(1); }).join(' L') + '" fill="none" stroke="#E0602A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>');
+    tl.forEach(function (p, i) { o.push('<circle cx="' + X(i) + '" cy="' + Y(p.t).toFixed(1) + '" r="5" fill="#E0602A" stroke="#FFFFFF" stroke-width="2"/>'); });
+    return '<svg role="img" aria-label="いまから あしたの よるまでの 1じかんごとの きおんと てんき" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="display:block">' + o.join('') + '</svg>';
+  }
+
   /* ---------- きょうの気温グラフ ---------- */
   function chartSvg(ch, d) {
     var W = PORTRAIT ? 572 : 706, H = PORTRAIT ? 200 : 176;
@@ -268,6 +296,7 @@
     o.push('</section>');
     // グラフ
     o.push('<section class="card chartcard grow"><div class="title">' + IC.chart + 'きょうの きおんと おてんきの うつりかわり</div>' + chartSvg(W && W.chart, d) + '</section>');
+    if (PORTRAIT && W && W.timeline && W.timeline.length) o.push('<section class="card chartcard"><div class="title">' + IC.chart + 'いまから あしたの よるまで（1じかんごと）</div><div class="tlwrap">' + timelineSvg(W.timeline) + '</div></section>');
     o.push('</div><div class="col">');
 
     // 週間

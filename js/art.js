@@ -6,7 +6,7 @@
   var ICON_LABEL = {
     sun: 'はれ', suncloud: 'はれ ときどき くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ',
     thunder: 'かみなり', snow: 'ゆき', heavysnow: 'おおゆき', hot: 'あつい日', veryhot: 'もうしょ日',
-    cold: 'さむい日', wind: 'つよい かぜ'
+    cold: 'さむい日', wind: 'つよい かぜ', moon: 'よる はれ'
   };
 
   function weatherIcon(k, size) {
@@ -65,6 +65,11 @@
     }
     if (k === 'thunder') o.push('<path d="M64 82 L50 102 H60 L54 118 L76 94 H66 L72 82 Z" fill="#FFC21A" stroke="#C98A00" stroke-width="3" stroke-linejoin="round"/>');
     if (k === 'wind') o.push('<g fill="none" stroke="#5A8FB0" stroke-width="5" stroke-linecap="round"><path d="M20 96 H76 Q88 96 88 86 Q88 78 80 78"/><path d="M32 108 H96 Q106 108 106 116"/></g>');
+    if (k === 'moon') {
+      o.push('<path d="M70 14 A46 46 0 1 0 106 76 A36 36 0 1 1 70 14 Z" fill="#FFD84A" stroke="#E0A800" stroke-width="4" stroke-linejoin="round"/>');
+      o.push('<circle cx="44" cy="62" r="4.5" fill="#3A2A18"/><circle cx="62" cy="72" r="4.5" fill="#3A2A18"/><path d="M40 78 Q46 88 56 88" fill="none" stroke="#3A2A18" stroke-width="4" stroke-linecap="round"/>');
+      o.push('<g fill="#FFD84A"><circle cx="96" cy="26" r="4"/><circle cx="108" cy="46" r="3"/></g>');
+    }
     if (k === 'cold') {
       o.push('<g stroke="#4AA3E0" stroke-width="7" stroke-linecap="round"><line x1="60" y1="6" x2="60" y2="114"/><line x1="13" y1="33" x2="107" y2="87"/><line x1="13" y1="87" x2="107" y2="33"/></g><circle cx="60" cy="60" r="28" fill="#E6F4FF" stroke="#4AA3E0" stroke-width="5"/><circle cx="51" cy="56" r="4" fill="#3A2A18"/><circle cx="69" cy="56" r="4" fill="#3A2A18"/><path d="M48 70 L53 66 L58 70 L63 66 L68 70 L72 66" fill="none" stroke="#3A2A18" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
     }

@@ -84,7 +84,25 @@ function build(w, relay, now) {
     week.push({ label: (+p[2]) + '(' + '日月火水木金土'[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ')', kind: cat(D.weather_code[i]), hi: Math.round(D.temperature_2m_max[i]), lo: Math.round(D.temperature_2m_min[i]) });
   }
 
+  // いまから あしたの夜まで（1時間ごと）
+  const startKey = ymd(now) + 'T' + pad(now.getHours());
+  const endKey = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) + 'T23';
+  const tl = [];
+  for (let i = 0; i < H.time.length; i++) {
+    const k = H.time[i].slice(0, 13);
+    if (k < startKey || k > endKey) continue;
+    const x = { h: +H.time[i].slice(11, 13), t: H.temperature_2m[i], pop: H.precipitation_probability[i] || 0, mm: H.precipitation[i] || 0, cat: cat(H.weather_code[i]) };
+    const night = x.h >= 18 || x.h < 6;
+    let e = { sun: '☀️', suncloud: '⛅️', cloud: '☁️', rain: '☂️', snow: '☃️', thunder: '⚡️' }[x.cat];
+    if (x.cat !== 'snow' && x.cat !== 'thunder' && (x.cat === 'rain' || x.mm >= WET_MM)) e = '☂️';
+    if (night && x.cat === 'sun') e = '🌙';
+    if (night && x.cat === 'suncloud') e = '☁️';
+    x.emoji = e;
+    tl.push(x);
+  }
+
   return {
+    timeline: tl,
     label: tomorrow ? 'あした' : 'きょう', kind: kind, word: WORD[kind],
     hi: Math.round(D.temperature_2m_max[di]), lo: Math.round(D.temperature_2m_min[di]), pop: pop,
     umb: umb, bike: bike, trains: trains, week: week,
@@ -114,6 +132,48 @@ function pill(stack, s, ok, size) {
   p.setPadding(2, 6, 2, 6);
   T(p, s, size, ok ? C.ok : C.ng);
   return p;
+}
+
+function timelineImage(tl, W, Hh) {
+  const dc = new DrawContext();
+  dc.size = new Size(W, Hh);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  const n = tl.length, cw = W / n;
+  const top = 34, bot = Hh - 30;
+  let mn = Infinity, mx = -Infinity;
+  tl.forEach((p) => { mn = Math.min(mn, p.t); mx = Math.max(mx, p.t); });
+  if (mx - mn < 4) { mx += 2; mn -= 2; }
+  const X = (i) => i * cw + cw / 2;
+  const Y = (t) => bot - (t - mn) * (bot - top) / (mx - mn);
+  // よる と 雨の確率
+  tl.forEach((p, i) => {
+    if (p.h >= 18 || p.h < 6) { dc.setFillColor(new Color('#2B3A55', 0.07)); dc.fillRect(new Rect(i * cw, 14, cw + 0.5, Hh - 14)); }
+    if (p.pop >= 20) { const bh = (Hh - 16 - bot) * p.pop / 100 + 2; dc.setFillColor(new Color('#4A90E2', 0.55)); dc.fillRect(new Rect(i * cw + 1, Hh - 14 - bh, cw - 2, bh)); }
+  });
+  // 線
+  const path = new Path();
+  tl.forEach((p, i) => { const pt = new Point(X(i), Y(p.t)); if (i) path.addLine(pt); else path.move(pt); });
+  dc.addPath(path); dc.setStrokeColor(new Color('#E0602A')); dc.setLineWidth(2.5); dc.strokePath();
+  // ラベル
+  dc.setTextAlignedCenter();
+  tl.forEach((p, i) => {
+    const showT = i % 3 === 0 || p.t === mx || p.t === mn;
+    if (i % 3 === 0) {
+      dc.setFont(Font.systemFont(13)); dc.drawTextInRect(p.emoji, new Rect(X(i) - 12, 14, 24, 18));
+      dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#7A6A55'));
+      dc.drawTextInRect((p.h === 0 ? 'あした ' : '') + p.h + 'じ', new Rect(X(i) - 24, Hh - 13, 48, 12));
+    }
+    if (p.h === 0 && i) { dc.setFillColor(new Color('#D9A85B')); dc.fillRect(new Rect(i * cw - 0.5, 0, 1, Hh - 14)); }
+    if (showT && i % 3 === 0) {
+      dc.setFont(Font.boldRoundedSystemFont(10));
+      dc.setTextColor(new Color(p.t === mx ? '#C2401E' : (p.t === mn ? '#1F5FA8' : '#3A2A18')));
+      dc.drawTextInRect(Math.round(p.t) + '°', new Rect(X(i) - 16, Y(p.t) - 15, 32, 13));
+    }
+  });
+  dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#B23A1C'));
+  dc.setTextAlignedLeft(); dc.drawTextInRect('いま', new Rect(2, 0, 40, 12));
+  return dc.getImage();
 }
 
 function render(d, family) {
@@ -162,11 +222,16 @@ function render(d, family) {
   if (lateTrains.length) {
     w.addSpacer(4);
     const det = w.addText(lateTrains[0].detail.replace(/[（(]\s*\d+月\d+日[^）)]*[)）]/, '').trim());
-    det.font = Font.systemFont(11); det.textColor = C.ng; det.lineLimit = family === 'large' ? 4 : 2;
+    det.font = Font.systemFont(11); det.textColor = C.ng; det.lineLimit = 2;
   }
 
   if (family === 'large') {
-    w.addSpacer(10);
+    if (d.timeline.length > 1) {
+      w.addSpacer(8);
+      const im = w.addImage(timelineImage(d.timeline, 300, 104));
+      im.imageSize = new Size(300, 104);
+    }
+    w.addSpacer(8);
     const wk = w.addStack(); wk.layoutHorizontally();
     d.week.forEach((x, i) => {
       if (i) wk.addSpacer();

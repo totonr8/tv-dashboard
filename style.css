@@ -133,3 +133,4 @@ html.portrait, html.portrait body { overflow: auto; height: auto; min-height: 10
 .portrait .nrow .tt { font-size: 22px; }
 .portrait #yt, .portrait #ytask { display: none !important; }
 .portrait .foot { right: 24px; bottom: 16px; }
+.tlwrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; margin: 4px -6px 0; padding-bottom: 6px; }
