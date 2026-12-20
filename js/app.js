@@ -32,6 +32,13 @@
     var vh = Math.min(window.innerHeight || 99999, de.clientHeight || 99999);
     if (window.visualViewport) { vw = Math.min(vw, window.visualViewport.width); vh = Math.min(vh, window.visualViewport.height); }
     var k = Math.min(vw / 1920, vh / 1080) * (Q.zoom ? parseFloat(Q.zoom) : 1);
+    if (Q.debug) {
+      var dbg = document.getElementById('dbg');
+      if (!dbg) { dbg = document.createElement('div'); dbg.id = 'dbg'; dbg.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:#000;color:#0F0;font:20px monospace;padding:6px'; document.body.appendChild(dbg); }
+      dbg.textContent = 'iw=' + window.innerWidth + ' ih=' + window.innerHeight + ' cw=' + de.clientWidth + ' ch=' + de.clientHeight +
+        ' vv=' + (window.visualViewport ? Math.round(window.visualViewport.width) + 'x' + Math.round(window.visualViewport.height) + '@' + window.visualViewport.scale : '-') +
+        ' sw=' + screen.width + 'x' + screen.height + ' dpr=' + window.devicePixelRatio + ' k=' + k.toFixed(3);
+    }
     st.style.transform = 'translate(' + Math.round((vw - 1920 * k) / 2) + 'px,' + Math.round((vh - 1080 * k) / 2) + 'px) scale(' + k + ')';
   }
 
