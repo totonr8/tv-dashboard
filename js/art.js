@@ -44,19 +44,17 @@
       }
     }
     if (k === 'rain' || k === 'heavyrain') {
-      // かおのある 傘
+      // かおのある 傘（雲・おひさまと おなじ タッチ）。雨＝ピンク、大雨＝あお
       var hv = k === 'heavyrain';
-      var canopy = hv ? '#1F5FA8' : '#2F8BE0', panel = hv ? '#3D7FD0' : '#6FB4F5', edge = hv ? '#163F70' : '#1F6FB8';
-      var drops = hv ? [[12, 30], [16, 78], [104, 74], [26, 100], [94, 100], [8, 104], [110, 98]] : [[16, 80], [104, 76], [26, 102], [94, 102]];
+      var fill = hv ? '#4A90E2' : '#FF8FB1', line = hv ? '#2A62A8' : '#E0507E';
+      var drops = hv ? [[22, 86], [98, 84], [16, 104], [86, 104], [104, 102]] : [[26, 88], [96, 88], [88, 106]];
       drops.forEach(function (d) { o.push('<path d="M' + d[0] + ' ' + d[1] + ' q-6 10 0 15 q6 -5 0 -15z" fill="#2F8BE0"/>'); });
-      o.push('<path d="M60 62 V98 Q60 108 50 108 Q42 108 42 100" fill="none" stroke="#8B5A2B" stroke-width="6" stroke-linecap="round"/>');
-      o.push('<path d="M10 62 Q60 -6 110 62 Q101.7 53 93.3 62 Q85 53 76.7 62 Q68.3 53 60 62 Q51.7 53 43.3 62 Q35 53 26.7 62 Q18.3 53 10 62 Z" fill="' + canopy + '" stroke="' + edge + '" stroke-width="3" stroke-linejoin="round"/>');
-      o.push('<path d="M60 28 Q38 40 26.7 62 Q35 53 43.3 62 Q48 40 60 28 Z M60 28 Q82 40 93.3 62 Q85 53 76.7 62 Q72 40 60 28 Z" fill="' + panel + '"/>');
-      o.push('<circle cx="60" cy="24" r="5" fill="' + edge + '"/>');
-      o.push('<circle cx="49" cy="44" r="4.5" fill="#1A1A1A"/><circle cx="71" cy="44" r="4.5" fill="#1A1A1A"/><circle cx="50.5" cy="42.5" r="1.5" fill="#FFFFFF"/><circle cx="72.5" cy="42.5" r="1.5" fill="#FFFFFF"/>');
-      o.push('<circle cx="40" cy="52" r="5" fill="#FF8F8A"/><circle cx="80" cy="52" r="5" fill="#FF8F8A"/>');
-      if (hv) o.push('<path d="M41 39 L51 34 M79 39 L69 34" stroke="#1A1A1A" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="54" rx="5" ry="4" fill="#1A1A1A"/>');
-      else o.push('<path d="M53 51 Q60 57 67 51" fill="none" stroke="#1A1A1A" stroke-width="4" stroke-linecap="round"/>');
+      o.push('<path d="M60 66 V100 Q60 108 52 108 Q45 108 45 101" fill="none" stroke="#8B5A2B" stroke-width="5" stroke-linecap="round"/>');
+      o.push('<path d="M60 18 V9" stroke="' + line + '" stroke-width="5" stroke-linecap="round"/>');
+      o.push('<path d="M12 66 Q14 18 60 18 Q106 18 108 66 Z" fill="' + fill + '" stroke="' + line + '" stroke-width="5" stroke-linejoin="round"/>');
+      o.push('<circle cx="50" cy="46" r="4.5" fill="#3A2A18"/><circle cx="70" cy="46" r="4.5" fill="#3A2A18"/>');
+      if (hv) o.push('<path d="M44 34 L54 38 M76 34 L66 38" fill="none" stroke="#3A2A18" stroke-width="3.5" stroke-linecap="round"/><path d="M52 59 Q60 53 68 59" fill="none" stroke="#3A2A18" stroke-width="4" stroke-linecap="round"/>');
+      else o.push('<path d="M52 55 Q60 62 68 55" fill="none" stroke="#3A2A18" stroke-width="4" stroke-linecap="round"/>');
     }
     if (k === 'snow' || k === 'heavysnow') {
       o.push('<circle cx="60" cy="86" r="28" fill="#FFFFFF" stroke="#8FB8D6" stroke-width="4"/><circle cx="60" cy="44" r="22" fill="#FFFFFF" stroke="#8FB8D6" stroke-width="4"/><path d="M40 26 L44 10 H76 L80 26 Z" fill="#2F8BE0"/><circle cx="52" cy="42" r="3.5" fill="#3A2A18"/><circle cx="68" cy="42" r="3.5" fill="#3A2A18"/><path d="M60 47 L74 50 L60 53 Z" fill="#F59A1B"/><circle cx="46" cy="52" r="4.5" fill="#FF8F8A"/><circle cx="74" cy="52" r="4.5" fill="#FF8F8A"/><rect x="40" y="62" width="40" height="9" rx="4" fill="#E8443A"/><rect x="66" y="66" width="9" height="18" rx="3" fill="#E8443A"/><circle cx="60" cy="82" r="3" fill="#3A2A18"/><circle cx="60" cy="94" r="3" fill="#3A2A18"/>');
