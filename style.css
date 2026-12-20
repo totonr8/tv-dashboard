@@ -1,0 +1,86 @@
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #2B3A55; }
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+  transform-origin: 0 0; box-sizing: border-box;
+  font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Noto Sans JP', sans-serif; color: #4A3B2A;
+}
+#bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#ui { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; box-sizing: border-box; padding: 32px 48px 40px; display: flex; flex-direction: column; gap: 24px; }
+
+.header { display: flex; align-items: center; justify-content: space-between; height: 140px; flex: none; }
+.greet { font-weight: 900; line-height: 1.15; color: #6B3A10; letter-spacing: 2px; }
+.date { font-size: 34px; font-weight: 700; color: #3A2A18; }
+.hright { display: flex; align-items: center; gap: 24px; }
+.countdown { background: rgba(255, 246, 220, 0.8); border: 5px solid #D9A85B; border-radius: 999px; padding: 4px 28px 4px 16px; display: flex; align-items: center; gap: 10px; }
+.countdown .t { font-size: 28px; font-weight: 700; }
+.countdown .n { font-size: 56px; font-weight: 900; line-height: 1.1; color: #2E7D2A; }
+.countdown .u { font-size: 28px; font-weight: 900; }
+.time { font-size: 72px; font-weight: 900; line-height: 1; color: #3A2A18; font-variant-numeric: tabular-nums; }
+
+.main { flex: 1; min-height: 0; display: grid; grid-template-columns: 780px minmax(0, 1fr); gap: 32px; }
+.col { display: flex; flex-direction: column; gap: 24px; min-height: 0; }
+.card { background: rgba(255, 246, 220, 0.8); border: 5px solid #D9A85B; border-radius: 40px; display: flex; flex-direction: column; }
+.grow { flex: 1; min-height: 0; }
+.title { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 900; color: #6B3A10; }
+.pilltitle { align-self: flex-start; background: #3E8A2E; color: #FFFFFF; font-size: 26px; font-weight: 900; padding: 0 24px; border-radius: 999px; }
+
+.today { padding: 22px 30px; gap: 16px; }
+.trow { display: flex; align-items: center; gap: 30px; }
+.tinfo { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tlabel { font-size: 40px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temps { display: flex; gap: 24px; align-items: flex-end; }
+.temps .k { display: flex; align-items: center; gap: 4px; font-size: 22px; font-weight: 900; }
+.temps .v { font-size: 80px; font-weight: 900; line-height: 1; }
+.temps .pv { font-size: 48px; font-weight: 900; line-height: 1; }
+.hi { color: #C2401E; } .hik { color: #B23A1C; } .lo { color: #1F5FA8; }
+
+.signs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sign { border: 5px solid; border-radius: 22px; color: #FFFFFF; padding: 10px 16px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sign .a { font-size: 32px; font-weight: 900; white-space: nowrap; }
+.sign .b { font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sign > div { display: flex; flex-direction: column; min-width: 0; }
+
+.chips { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); gap: 10px; }
+.chip { background: #D3EDBF; border-radius: 18px; padding: 8px; display: flex; flex-direction: column; align-items: center; }
+.chip.alert { background: #FFC27F; color: #5A2600; }
+.chip .k { font-size: 18px; font-weight: 700; }
+.chip .v { font-size: 24px; font-weight: 900; white-space: nowrap; }
+
+.chartcard { padding: 14px 30px; gap: 4px; }
+.chartcard .title { font-size: 24px; }
+
+.week { padding: 18px 28px; gap: 10px; }
+.whead .title { white-space: nowrap; }
+.whead { display: flex; align-items: center; justify-content: space-between; }
+.legend { display: flex; gap: 10px; font-size: 20px; white-space: nowrap; font-weight: 700; }
+.legend span { border-radius: 999px; padding: 2px 14px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.day { border-radius: 22px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(255, 255, 255, 0.85); }
+.day.warm { background: #FFB8A3; } .day.cold { background: #A9CCF5; }
+.day .d { font-size: 24px; font-weight: 900; white-space: nowrap; }
+.day .hl { display: flex; gap: 8px; font-size: 26px; font-weight: 900; }
+.bikepill { border-radius: 999px; padding: 0 10px; height: 30px; display: flex; align-items: center; gap: 4px; background: #CDEFC0; }
+.bikepill.ng { background: #FFC27F; }
+.bikepill span { font-size: 22px; font-weight: 900; line-height: 1; }
+
+.trains { padding: 18px 28px; gap: 10px; }
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.line { background: rgba(255, 255, 255, 0.85); border-radius: 22px; padding: 12px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.line .n { font-size: 28px; font-weight: 900; white-space: nowrap; }
+.status { align-self: flex-start; display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 900; padding: 2px 14px; border-radius: 999px; max-width: 100%; box-sizing: border-box; }
+.status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status.ok { background: #CDEFC0; color: #22571A; }
+.status.late { background: #FFC27F; color: #5A2600; }
+.status.unknown { background: #E4DDD0; color: #5A4A35; }
+
+.news { padding: 14px 28px; gap: 6px; overflow: hidden; }
+.nrow { display: flex; align-items: center; gap: 16px; border-top: 3px dashed #D9A85B; padding-top: 8px; min-width: 0; }
+.nrow .tag { flex: none; width: 110px; text-align: center; background: #3E8A2E; color: #FFFFFF; font-size: 20px; font-weight: 900; padding: 2px 0; border-radius: 999px; }
+.nrow .tt { font-size: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.foot { position: absolute; right: 100px; bottom: 8px; font-size: 18px; font-weight: 700; color: #102808; background: rgba(255, 246, 220, 0.7); border-radius: 999px; padding: 0 14px; }
+.muted { color: #7A6A55; font-size: 22px; font-weight: 700; }
+
+/* YouTube ボタン（ふだんは小さく、リモコンの↓でえらぶと大きくなる） */
+#yt { position: absolute; right: 40px; bottom: 6px; display: block; padding: 4px; border-radius: 12px; opacity: 0.55; outline: none; transform-origin: 100% 100%; transition: transform 0.15s, opacity 0.15s; }
+#yt:focus, #yt:hover { opacity: 1; transform: scale(2); background: #FFFFFF; box-shadow: 0 0 0 4px #FFC21A; }
