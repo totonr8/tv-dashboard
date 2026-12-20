@@ -1,0 +1,206 @@
+// あさの ダッシュボード ウィジェット（iPhone「Scriptable」アプリ用）
+// 使い方は README の「iPhone ウィジェット」を見てください。
+// 小・中・大のウィジェットに対応。19時をすぎると「あした」の予報になります。
+
+const LAT = 34.98, LON = 135.69;
+const GAS = 'https://script.google.com/macros/s/AKfycbyH3unGuG35ldc7bVOK1W_pOC8Lrjcp5B_TJgVpwiRIwvi0HIEr8ZOBdn3BW-M/exec';
+const PAGE = 'https://totonr8.github.io/tv-dashboard/';
+const BIKE_HOURS = [8, 17];
+const WET_MM = 0.3, WET_POP = 60;
+
+const C = {
+  bg: new Color('#FFF6DC'), text: new Color('#3A2A18'), sub: new Color('#7A6A55'),
+  hi: new Color('#C2401E'), lo: new Color('#1F5FA8'), ok: new Color('#2E7D2A'), ng: new Color('#C8561A'),
+  okBg: new Color('#CDEFC0'), ngBg: new Color('#FFC27F')
+};
+
+/* ---------- データ ---------- */
+async function getJSON(url) {
+  const r = new Request(url);
+  r.timeoutInterval = 25;
+  return await r.loadJSON();
+}
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function cat(c) {
+  if (c <= 1) return 'sun';
+  if (c === 2) return 'suncloud';
+  if (c === 3 || c === 45 || c === 48) return 'cloud';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if (c >= 95) return 'thunder';
+  return 'cloud';
+}
+const SYMBOL = { sun: 'sun.max.fill', suncloud: 'cloud.sun.fill', cloud: 'cloud.fill', rain: 'umbrella.fill', heavyrain: 'cloud.heavyrain.fill', snow: 'snowflake', thunder: 'cloud.bolt.rain.fill' };
+const SYMBOL_COLOR = { sun: '#F59A1B', suncloud: '#F59A1B', cloud: '#8C9BAA', rain: '#4A90E2', heavyrain: '#2F64B8', snow: '#4AA3E0', thunder: '#C98A00' };
+const WORD = { sun: 'はれ', suncloud: 'はれ時々くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ', snow: 'ゆき', thunder: 'かみなり' };
+
+function build(w, relay, now) {
+  const tomorrow = now.getHours() >= 19;
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (tomorrow ? 1 : 0));
+  const key = ymd(target);
+  const H = w.hourly, D = w.daily;
+  const hours = [];
+  for (let i = 0; i < H.time.length; i++) {
+    if (H.time[i].slice(0, 10) !== key) continue;
+    hours.push({ h: +H.time[i].slice(11, 13), t: H.temperature_2m[i], pop: H.precipitation_probability[i] || 0, mm: H.precipitation[i] || 0, cat: cat(H.weather_code[i]) });
+  }
+  const di = Math.max(0, D.time.indexOf(key));
+  const wet = (x) => x.cat === 'rain' || x.cat === 'snow' || x.cat === 'thunder' || x.mm >= WET_MM || x.pop >= WET_POP;
+  const day = hours.filter((x) => x.h >= 6 && x.h <= 23);
+  const wetHours = day.filter(wet);
+  const n = {};
+  day.forEach((x) => { n[x.cat] = (n[x.cat] || 0) + 1; });
+  const maxMm = Math.max(0, ...day.map((x) => x.mm));
+  let kind;
+  if (n.thunder) kind = 'thunder';
+  else if (wetHours.length) kind = (n.snow || 0) > (n.rain || 0) ? 'snow' : (maxMm >= 20 ? 'heavyrain' : 'rain');
+  else kind = (n.sun || 0) >= (n.cloud || 0) ? ((n.suncloud || 0) > (n.sun || 0) ? 'suncloud' : 'sun') : 'cloud';
+
+  // かさ
+  const sum = D.precipitation_sum[di] || 0, pop = D.precipitation_probability_max[di] || 0;
+  let umb;
+  if (!wetHours.length && pop < 50) umb = 'かさ いらない';
+  else if (!wetHours.length) umb = 'ねんのため おりたたみ';
+  else if (wetHours.length >= 6 || sum >= 10) umb = 'おおきい傘';
+  else {
+    const f = wetHours[0].h, l = wetHours[wetHours.length - 1].h + 1;
+    umb = 'おりたたみ（' + f + '〜' + l + 'じ）';
+  }
+  const bike = BIKE_HOURS.map((hr) => { const x = hours.find((y) => y.h === hr); return { h: hr, ok: x ? !wet(x) : true }; });
+
+  // 電車
+  const trains = (relay && relay.trains ? relay.trains : []).map((t) => {
+    let since = '';
+    const m = String(t.detail || '').match(/^\s*(\d{1,2}):(\d{2})頃/);
+    if (m) since = (+m[1]) + ':' + m[2] + '〜';
+    return { name: t.name.replace('東海道新幹線', '新幹線').replace('阪急京都線', '阪急'), status: t.status, text: t.text || '', since: since, detail: t.detail || '' };
+  });
+
+  // 週間（大サイズ用）
+  const week = [];
+  for (let i = di + 1; i < D.time.length && week.length < 6; i++) {
+    const p = D.time[i].split('-');
+    week.push({ label: (+p[2]) + '(' + '日月火水木金土'[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ')', kind: cat(D.weather_code[i]), hi: Math.round(D.temperature_2m_max[i]), lo: Math.round(D.temperature_2m_min[i]) });
+  }
+
+  return {
+    label: tomorrow ? 'あした' : 'きょう', kind: kind, word: WORD[kind],
+    hi: Math.round(D.temperature_2m_max[di]), lo: Math.round(D.temperature_2m_min[di]), pop: pop,
+    umb: umb, bike: bike, trains: trains, week: week,
+    at: pad(now.getHours()) + ':' + pad(now.getMinutes())
+  };
+}
+
+/* ---------- 描画 ---------- */
+function T(stack, s, size, color, bold) {
+  const t = stack.addText(String(s));
+  t.font = bold === false ? Font.systemFont(size) : Font.boldRoundedSystemFont(size);
+  t.textColor = color || C.text;
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.6;
+  return t;
+}
+function icon(stack, kind, size) {
+  const img = stack.addImage(SFSymbol.named(SYMBOL[kind]).image);
+  img.imageSize = new Size(size, size);
+  img.tintColor = new Color(SYMBOL_COLOR[kind]);
+  return img;
+}
+function pill(stack, s, ok, size) {
+  const p = stack.addStack();
+  p.backgroundColor = ok ? C.okBg : C.ngBg;
+  p.cornerRadius = 8;
+  p.setPadding(2, 6, 2, 6);
+  T(p, s, size, ok ? C.ok : C.ng);
+  return p;
+}
+
+function render(d, family) {
+  const w = new ListWidget();
+  w.backgroundColor = C.bg;
+  w.url = PAGE;
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  w.setPadding(12, 14, 12, 14);
+  const bikeOk = d.bike.every((b) => b.ok);
+  const lateTrains = d.trains.filter((t) => t.status === 'late');
+
+  if (family === 'small') {
+    const top = w.addStack(); top.centerAlignContent();
+    icon(top, d.kind, 34); top.addSpacer(6);
+    const tt = top.addStack(); tt.layoutVertically();
+    T(tt, d.label + ' ' + d.word, 12, C.sub);
+    const hl = tt.addStack(); T(hl, d.hi + '°', 18, C.hi); T(hl, ' / ', 14, C.sub); T(hl, d.lo + '°', 18, C.lo);
+    w.addSpacer(6);
+    T(w, '☂︎ ' + d.umb, 12);
+    w.addSpacer(4);
+    pill(w, '🚲 ' + d.bike.map((b) => b.h + 'じ' + (b.ok ? '○' : '×')).join(' '), bikeOk, 12);
+    w.addSpacer(4);
+    if (!d.trains.length) T(w, '🚃 ー', 12, C.sub);
+    else if (!lateTrains.length) T(w, '🚃 ぜんぶ へいじょう', 12, C.ok);
+    else T(w, '🚃 ' + lateTrains.map((t) => t.name + (t.since ? ' ' + t.since : '')).join('・'), 12, C.ng);
+    return w;
+  }
+
+  // 中・大
+  const top = w.addStack(); top.centerAlignContent();
+  icon(top, d.kind, 40); top.addSpacer(8);
+  const tt = top.addStack(); tt.layoutVertically();
+  T(tt, d.label + '  ' + d.word, 13, C.sub);
+  const hl = tt.addStack(); hl.centerAlignContent();
+  T(hl, d.hi + '°', 22, C.hi); T(hl, ' / ', 16, C.sub); T(hl, d.lo + '°', 22, C.lo); T(hl, '   💧' + d.pop + '%', 14);
+  top.addSpacer();
+  const rt = top.addStack(); rt.layoutVertically();
+  pill(rt, '🚲 ' + d.bike.map((b) => b.h + 'じ' + (b.ok ? '○' : '×')).join(' '), bikeOk, 13);
+  rt.addSpacer(4);
+  T(rt, '☂︎ ' + d.umb, 12);
+
+  w.addSpacer(8);
+  const tr = w.addStack(); tr.layoutHorizontally(); tr.spacing = 6;
+  if (!d.trains.length) T(tr, '🚃 でんしゃ じょうほう なし', 12, C.sub);
+  d.trains.forEach((t) => pill(tr, t.name + (t.status === 'ok' ? ' ✓' : (t.status === 'late' ? ' ⚠︎' + (t.since ? t.since : '') : ' ?')), t.status === 'ok', 12));
+  if (lateTrains.length) {
+    w.addSpacer(4);
+    const det = w.addText(lateTrains[0].detail.replace(/[（(]\s*\d+月\d+日[^）)]*[)）]/, '').trim());
+    det.font = Font.systemFont(11); det.textColor = C.ng; det.lineLimit = family === 'large' ? 4 : 2;
+  }
+
+  if (family === 'large') {
+    w.addSpacer(10);
+    const wk = w.addStack(); wk.layoutHorizontally();
+    d.week.forEach((x, i) => {
+      if (i) wk.addSpacer();
+      const c = wk.addStack(); c.layoutVertically(); c.centerAlignContent();
+      T(c, x.label, 11, C.sub); c.addSpacer(2); icon(c, x.kind, 22); c.addSpacer(2);
+      const h2 = c.addStack(); T(h2, x.hi + '°', 12, C.hi); T(h2, '/', 11, C.sub); T(h2, x.lo + '°', 12, C.lo);
+    });
+  }
+  w.addSpacer();
+  const ft = T(w, d.at + ' こうしん', 9, C.sub, false);
+  ft.rightAlignText();
+  return w;
+}
+
+/* ---------- 実行 ---------- */
+async function main() {
+  const now = new Date();
+  const wUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+    '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum' +
+    '&timezone=Asia%2FTokyo&forecast_days=8';
+  let weather, relay = null;
+  try { weather = await getJSON(wUrl); } catch (e) { weather = null; }
+  try { relay = await getJSON(GAS); } catch (e) { relay = null; }
+  let widget;
+  if (!weather) {
+    widget = new ListWidget(); widget.backgroundColor = C.bg;
+    T(widget, 'てんきが とれなかった…', 13, C.sub);
+    widget.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
+  } else {
+    widget = render(build(weather, relay, now), config.widgetFamily || 'medium');
+  }
+  if (config.runsInWidget) Script.setWidget(widget);
+  else await widget.presentMedium();
+  Script.complete();
+}
+await main();
