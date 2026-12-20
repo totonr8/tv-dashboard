@@ -81,7 +81,12 @@ function build(w, relay, now) {
   const week = [];
   for (let i = di + 1; i < D.time.length && week.length < 6; i++) {
     const p = D.time[i].split('-');
-    week.push({ label: (+p[2]) + '(' + '日月火水木金土'[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ')', kind: cat(D.weather_code[i]), hi: Math.round(D.temperature_2m_max[i]), lo: Math.round(D.temperature_2m_min[i]) });
+    // その日の 8じ・17じ が 雨/雪 なら 自転車 ×
+    const bikeOk = BIKE_HOURS.every((hr) => {
+      const j = H.time.indexOf(D.time[i] + 'T' + pad(hr) + ':00');
+      return j < 0 || !wet({ cat: cat(H.weather_code[j]), mm: H.precipitation[j] || 0, pop: H.precipitation_probability[j] || 0 });
+    });
+    week.push({ label: (+p[2]) + '(' + '日月火水木金土'[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ')', kind: cat(D.weather_code[i]), hi: Math.round(D.temperature_2m_max[i]), lo: Math.round(D.temperature_2m_min[i]), bike: bikeOk });
   }
 
   // いまから あしたの夜まで（1時間ごと）
@@ -245,6 +250,8 @@ function render(d, family) {
       const c = wk.addStack(); c.layoutVertically(); c.centerAlignContent();
       T(c, x.label, 11, C.sub); c.addSpacer(2); icon(c, x.kind, 22); c.addSpacer(2);
       const h2 = c.addStack(); T(h2, x.hi + '°', 12, C.hi); T(h2, '/', 11, C.sub); T(h2, x.lo + '°', 12, C.lo);
+      c.addSpacer(3);
+      pill(c, '🚲' + (x.bike ? '○' : '×'), x.bike, 11);
     });
   }
   w.addSpacer();
