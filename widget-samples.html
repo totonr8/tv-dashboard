@@ -187,6 +187,7 @@
     return {
       Date: FakeDate, Color: Color, Size: Size, Rect: Rect, Point: Point, Path: Path, Font: Font, SFSymbol: SFSymbol,
       ListWidget: ListWidget, DrawContext: DrawContext, Request: Request,
+      FileManager: { local: function () { return { joinPath: function (a, b) { return a + '/' + b; }, cacheDirectory: function () { return ''; }, fileExists: function () { return false; }, readString: function () { return ''; }, writeString: function () {} }; } },
       config: { runsInWidget: true, widgetFamily: sc.fam },
       Script: { setWidget: function () {}, complete: function () {} }
     };

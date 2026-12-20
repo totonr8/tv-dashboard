@@ -15,10 +15,26 @@ const C = {
 };
 
 /* ---------- データ ---------- */
-async function getJSON(url) {
+async function getJSON(url, sec) {
   const r = new Request(url);
-  r.timeoutInterval = 25;
+  r.timeoutInterval = sec;
   return await r.loadJSON();
+}
+// ウィジェットは 動ける時間が みじかいので、前回の データを とっておいて つかう
+const FM = FileManager.local();
+function cachePath(name) { return FM.joinPath(FM.cacheDirectory(), 'asa-' + name + '.json'); }
+function readCache(name) {
+  try { const p = cachePath(name); if (!FM.fileExists(p)) return null; return JSON.parse(FM.readString(p)); } catch (e) { return null; }
+}
+function writeCache(name, data) { try { FM.writeString(cachePath(name), JSON.stringify({ at: Date.now(), data: data })); } catch (e) {} }
+async function getCached(name, url, sec, maxAgeMin, ok) {
+  const c = readCache(name);
+  if (c && Date.now() - c.at < maxAgeMin * 60000) return c.data;   // まだ あたらしい
+  try {
+    const d = await getJSON(url, sec);
+    if (ok(d)) { writeCache(name, d); return d; }
+  } catch (e) {}
+  return c ? c.data : null;   // とれなかったら 前回の
 }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -267,9 +283,10 @@ async function main() {
     '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum' +
     '&timezone=Asia%2FTokyo&forecast_days=8';
-  let weather, relay = null;
-  try { weather = await getJSON(wUrl); } catch (e) { weather = null; }
-  try { relay = await getJSON(GAS); } catch (e) { relay = null; }
+  const [weather, relay] = await Promise.all([
+    getCached('weather', wUrl, 10, 10, (d) => d && d.hourly && d.daily),
+    getCached('relay', GAS, 8, 4, (d) => d && d.trains)
+  ]);
   let widget;
   if (!weather) {
     widget = new ListWidget(); widget.backgroundColor = C.bg;
