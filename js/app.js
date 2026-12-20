@@ -24,6 +24,7 @@
   var S = { raw: null, dust: null, relay: null, weatherErr: false, relayErr: false, weatherAt: null };
 
   /* ---------- 画面サイズ合わせ ---------- */
+  var PORTRAIT = false;
   function fit() {
     var st = document.getElementById('stage');
     // 画面の大きさ（ブラウザによって取り方がちがうので小さいほうを使う）
@@ -31,6 +32,24 @@
     var vw = Math.min(window.innerWidth || 99999, de.clientWidth || 99999);
     var vh = Math.min(window.innerHeight || 99999, de.clientHeight || 99999);
     if (window.visualViewport) { vw = Math.min(vw, window.visualViewport.width); vh = Math.min(vh, window.visualViewport.height); }
+    var wasPortrait = PORTRAIT;
+    PORTRAIT = Q.layout === 'phone' || (Q.layout !== 'tv' && vh > vw);
+    de.className = PORTRAIT ? 'portrait' : '';
+    var ui = document.getElementById('ui');
+    if (PORTRAIT) {
+      // スマホ（たて）：640 幅で組んで、画面幅に合わせて ズーム
+      st.style.transform = '';
+      var z = (vw / 640) * (Q.zoom ? parseFloat(Q.zoom) : 1);
+      ui.style.zoom = z;
+      // 背景の動物（上のほう）が見えるよう、そのぶん下から始める
+      var bgK = Math.max(vw / 1920, vh / 1080);
+      ui.style.paddingTop = Math.round((170 * bgK - (1080 * bgK - vh) / 2) / z + 4) + 'px';
+      if (wasPortrait !== PORTRAIT && document.getElementById('ui').innerHTML) render();
+      return;
+    }
+    ui.style.zoom = '';
+    ui.style.paddingTop = '';
+    if (wasPortrait !== PORTRAIT && document.getElementById('ui').innerHTML) render();
     var k = Math.min(vw / 1920, vh / 1080) * (Q.zoom ? parseFloat(Q.zoom) : 1);
     if (Q.debug) {
       var dbg = document.getElementById('dbg');
@@ -123,7 +142,7 @@
 
   /* ---------- きょうの気温グラフ ---------- */
   function chartSvg(ch, d) {
-    var W = 706, H = 176;
+    var W = PORTRAIT ? 572 : 706, H = PORTRAIT ? 200 : 176;
     if (!ch || !ch.temps.length) return '<div class="muted">データ まち…</div>';
     var temps = ch.temps;
     var mn = Infinity, mx = -Infinity;
@@ -191,7 +210,7 @@
     // 背景（かわったときだけ描きなおす）
     var bgKey = season + '/' + bgW + '/' + ev;
     if (bgKey !== lastBgKey) {
-      document.getElementById('bg').innerHTML = '<svg width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">' +
+      document.getElementById('bg').innerHTML = '<svg width="1920" height="1080" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
         Art.backdrop(season, bgW, ev !== 'none') + Art.eventLayer(ev, season) + '</svg>';
       lastBgKey = bgKey;
     }
@@ -201,10 +220,16 @@
     var nx = nextEvent(d);
     var o = [];
     // ヘッダー
+    if (PORTRAIT) {
+      o.push('<div class="header"><div><div class="greet" style="font-size:' + (greet.length > 8 ? 34 : 44) + 'px">' + greet + '</div>' +
+        '<div class="date">' + (d.getMonth() + 1) + 'がつ' + d.getDate() + 'にち（' + WD[d.getDay()] + '）</div></div>' +
+        '<div class="time">' + h + ':' + (mi < 10 ? '0' : '') + mi + '</div></div>');
+      if (nx) o.push('<div class="countdown pc">' + Art.eventIcon(nx.id, 40) + '<span class="t">' + DAYS_NAME[nx.id] + 'まで あと</span><span class="n">' + nx.n + '</span><span class="u">にち</span></div>');
+    } else
     o.push('<div class="header"><div><div class="greet" style="font-size:' + (greet.length > 8 ? 44 : 60) + 'px">' + greet + '</div>' +
       '<div class="date">' + (d.getMonth() + 1) + 'がつ' + d.getDate() + 'にち（' + WD[d.getDay()] + '）</div></div><div class="hright">');
-    if (nx) o.push('<div class="countdown">' + Art.eventIcon(nx.id, 52) + '<span class="t">' + DAYS_NAME[nx.id] + 'まで あと</span><span class="n">' + nx.n + '</span><span class="u">にち</span></div>');
-    o.push(clockSvg(h, mi) + '<div class="time">' + h + ':' + (mi < 10 ? '0' : '') + mi + '</div></div></div>');
+    if (nx && !PORTRAIT) o.push('<div class="countdown">' + Art.eventIcon(nx.id, 52) + '<span class="t">' + DAYS_NAME[nx.id] + 'まで あと</span><span class="n">' + nx.n + '</span><span class="u">にち</span></div>');
+    if (!PORTRAIT) o.push(clockSvg(h, mi) + '<div class="time">' + h + ':' + (mi < 10 ? '0' : '') + mi + '</div></div></div>');
 
     o.push('<div class="main"><div class="col">');
     // きょう
@@ -316,9 +341,10 @@
     ytTimer = setTimeout(ytClose, 6000);
   }
   function ytClose() { document.getElementById('ytask').style.display = 'none'; clearTimeout(ytTimer); }
-  document.addEventListener('click', function (e) { e.preventDefault(); ytAsk(); });
+  document.addEventListener('click', function (e) { if (PORTRAIT) return; e.preventDefault(); ytAsk(); });
   document.addEventListener('keydown', function (e) {
     var k = e.key || '', c = e.keyCode;
+    if (PORTRAIT) return;
     if (k === 'Enter' || c === 13 || c === 23) { e.preventDefault(); ytAsk(); }
     else if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || c === 27 || c === 4) {
       if (document.getElementById('ytask').style.display === 'flex') { e.preventDefault(); ytClose(); }
