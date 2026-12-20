@@ -6,7 +6,7 @@ window.CONFIG = {
 
   // Google Apps Script のURL（電車・ニュース・注意報）。README の手順で作ったURLを貼る。
   // 空のままだと、電車とニュースは「せってい まだ」と表示されます。
-  gasUrl: '',
+  gasUrl: 'https://script.google.com/macros/s/AKfycbyH3unGuG35ldc7bVOK1W_pOC8Lrjcp5B_TJgVpwiRIwvi0HIEr8ZOBdn3BW-M/exec',
 
   // おたんじょうび（月-日）。公開リポジトリに書かないよう、ふだんは空にして
   // テレビで開くURLの最後に ?bd=3-31 のようにつけます。
