@@ -84,3 +84,7 @@ html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; margin: 0; 
 /* YouTube ボタン（ふだんは小さく、リモコンの↓でえらぶと大きくなる） */
 #yt { position: absolute; right: 40px; bottom: 6px; display: block; padding: 4px; border-radius: 12px; opacity: 0.55; outline: none; transform-origin: 100% 100%; transition: transform 0.15s, opacity 0.15s; }
 #yt:focus, #yt:hover { opacity: 1; transform: scale(2); background: #FFFFFF; box-shadow: 0 0 0 4px #FFC21A; }
+#ytask { display: none; position: absolute; left: 560px; top: 300px; width: 800px; height: 480px; box-sizing: border-box; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  background: rgba(255, 246, 220, 0.96); border: 8px solid #E8261E; border-radius: 48px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); z-index: 10; }
+#ytask .q { font-size: 64px; font-weight: 900; color: #3A2A18; }
+#ytask .h { font-size: 30px; font-weight: 700; color: #6B3A10; text-align: center; line-height: 1.5; }

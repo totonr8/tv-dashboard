@@ -299,13 +299,23 @@
       .catch(function () { S.relayErr = true; render(); });
   }
 
-  /* ---------- リモコン：↓で YouTube ボタン、↑・もどるで はなす ---------- */
+  /* ---------- YouTube：どこでも「決定」→ 確認 → もう一回「決定」でひらく ---------- */
+  var ytTimer = null;
+  function ytAsk() {
+    var box = document.getElementById('ytask');
+    if (box.style.display === 'flex') { location.href = document.getElementById('yt').href; return; }
+    box.style.display = 'flex';
+    clearTimeout(ytTimer);
+    ytTimer = setTimeout(ytClose, 6000);
+  }
+  function ytClose() { document.getElementById('ytask').style.display = 'none'; clearTimeout(ytTimer); }
+  document.addEventListener('click', function (e) { e.preventDefault(); ytAsk(); });
   document.addEventListener('keydown', function (e) {
-    var yt = document.getElementById('yt'), k = e.key || '', c = e.keyCode;
-    var focused = document.activeElement === yt;
-    if ((k === 'ArrowDown' || c === 40) && !focused) { yt.focus(); e.preventDefault(); }
-    else if ((k === 'ArrowUp' || c === 38) && focused) { yt.blur(); e.preventDefault(); }
-    else if ((k === 'Enter' || c === 13 || c === 23) && focused) { e.preventDefault(); location.href = yt.href; }
+    var k = e.key || '', c = e.keyCode;
+    if (k === 'Enter' || c === 13 || c === 23) { e.preventDefault(); ytAsk(); }
+    else if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack' || c === 27 || c === 4) {
+      if (document.getElementById('ytask').style.display === 'flex') { e.preventDefault(); ytClose(); }
+    }
   });
 
   /* ---------- スタート ---------- */
