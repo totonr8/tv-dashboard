@@ -38,7 +38,7 @@ var CONFIG_DEFAULTS = [
   ['献立を組む時刻', '10', '上の曜日の何時に組むか（0〜23時）'],
   ['何日分', '7', '一度に何日分の献立を組むか'],
   ['好み', '', '献立を組むときに伝えたいこと（例：和食多め、辛いものは少なめ、平日は手軽に）'],
-  ['AIモデル', 'claude-opus-5-5', '献立を組むAIの種類（ふつうは変えなくてOK）'],
+  ['AIモデル', 'claude-haiku-5-5', '献立を組むAIの種類。claude-haiku-5-5（安い）／claude-opus-5-5（かしこいが高い）'],
   ['AIの深さ', 'medium', 'AIがどれだけ考えるか（low / medium / high）。時間切れになるときは low に']
 ];
 
@@ -685,12 +685,16 @@ function claude_(o) {
     max_tokens: 16000,
     system: o.system,
     messages: [{ role: 'user', content: o.content }],
-    output_config: { effort: o.effort || 'medium', format: { type: 'json_schema', schema: o.schema } },
-    fallbacks: 'default'
+    output_config: { effort: o.effort || 'medium', format: { type: 'json_schema', schema: o.schema } }
   };
-  var headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' };
+  var headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' };
+  if (!/haiku/.test(c.model)) {
+    // Haiku 以外は、断られたときに予備のモデルで答えなおす機能をつける
+    body.fallbacks = 'default';
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+  }
   var res = claudeFetch_(body, headers);
-  if (res.code === 400 && /fallback/i.test(res.text)) {
+  if (res.code === 400 && body.fallbacks && /fallback/i.test(res.text)) {
     // 予備のモデルに切りかえる機能が使えないとき
     delete body.fallbacks;
     delete headers['anthropic-beta'];
@@ -1003,7 +1007,7 @@ function cfg_() {
     planHour: Math.max(0, Math.min(23, num('献立を組む時刻', 10))),
     planDays: Math.max(1, Math.min(14, num('何日分', 7))),
     prefs: String(m['好み'] || '').trim(),
-    model: String(m['AIモデル'] || 'claude-opus-5-5').trim(),
+    model: String(m['AIモデル'] || 'claude-haiku-5-5').trim(),
     effort: ['low', 'medium', 'high'].indexOf(effort) >= 0 ? effort : 'medium'
   };
 }
