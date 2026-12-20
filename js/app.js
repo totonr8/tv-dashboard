@@ -370,7 +370,7 @@
     });
   }
   function loadRelay() {
-    if (DEMO) { S.relay = window.Demo.relay; render(); return; }
+    if (DEMO) { S.relay = window.Demo.relayFor(Q.demowx); render(); return; }
     Data.fetchRelay().then(function (r) { if (r) S.relay = r; S.relayErr = false; render(); })
       .catch(function () { S.relayErr = true; render(); });
   }
