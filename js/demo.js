@@ -16,7 +16,26 @@
     { hi: 8, lo: -2, base: 1 }
   ];
 
-  function forecast(now) {
+  // ためし用：きょうの天気を えらべる（?demowx=sun / cloud / rain / heavyrain / snow / shower）
+  var SEASON_T = { winter: [9, 1], spring: [19, 9], tsuyu: [26, 20], summer: [33, 26], autumn: [21, 12] };
+  function forecast(now, wx, season, hot) {
+    var t = SEASON_T[season] || [10, 2];
+    var today = { hi: t[0], lo: t[1], base: 3 };
+    if (hot) { today.hi = hot; today.lo = hot - 9; }
+    if (wx === 'sun') today.base = 0;
+    else if (wx === 'cloud') today.base = 3;
+    else if (wx === 'rain') { today.wet = [6, 24, 61]; today.mm = 2; }
+    else if (wx === 'heavyrain') { today.wet = [6, 24, 65]; today.mm = 25; }
+    else if (wx === 'snow') { today.hi = 2; today.lo = -2; today.wet = [6, 24, 73]; today.mm = 1; }
+    else if (wx === 'thunder') { today.wet = [14, 18, 95]; today.mm = 8; }
+    else today = PLAN[0];
+    var plan = [today].concat(PLAN.slice(1).map(function (p) {
+      return { hi: p.hi - 10 + t[0], lo: p.lo - 2 + t[1], base: p.base, wet: p.wet, mm: p.mm };
+    }));
+    if (!wx && !season) plan = PLAN;
+    return build(now, plan);
+  }
+  function build(now, PLAN) {
     var start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var H = { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], weather_code: [], wind_speed_10m: [] };
     var D = { time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_probability_max: [], precipitation_sum: [] };
@@ -62,5 +81,5 @@
     warnings: []
   };
 
-  window.Demo = { forecast: forecast, relay: RELAY, dust: null };
+  window.Demo = { forecast: function (n, wx, se, hot) { return forecast(n, wx, se, hot); }, relay: RELAY, dust: null };
 })();

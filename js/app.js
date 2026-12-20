@@ -356,7 +356,7 @@
   /* ---------- 読みこみ ---------- */
   function hm(d) { return d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
   function loadWeather() {
-    if (DEMO) { S.raw = window.Demo.forecast(now()); S.dust = window.Demo.dust; render(); return; }
+    if (DEMO) { S.raw = window.Demo.forecast(now(), Q.demowx, Q.demowx ? (Q.season || seasonOf(now())) : null, Q.hot ? +Q.hot : 0); S.dust = window.Demo.dust; render(); return; }
     Promise.all([Data.fetchForecast(), Data.fetchDust()]).then(function (r) {
       S.raw = r[0]; S.dust = r[1]; S.weatherErr = false; S.weatherAt = hm(new Date());
       try { localStorage.setItem('wx', JSON.stringify({ raw: S.raw, dust: S.dust, at: S.weatherAt })); } catch (e) { /* なし */ }

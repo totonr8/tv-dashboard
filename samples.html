@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>あさの ダッシュボード サンプル一覧</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 24px; background: #F6EBCB; font-family: 'Zen Maru Gothic', sans-serif; color: #3A2A18; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  h2 { margin: 32px 0 6px; font-size: 22px; color: #6B3A10; }
+  p.note { margin: 0 0 12px; font-size: 14px; color: #7A6A55; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  figure { margin: 0; }
+  .tv { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.15); background: #ccc; }
+  .tv iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  figcaption { font-size: 15px; font-weight: 700; margin-top: 6px; }
+  .phones { display: flex; flex-wrap: wrap; gap: 20px; }
+  .phone { width: 300px; height: 650px; border-radius: 28px; overflow: hidden; border: 6px solid #2B3A55; background: #fff; }
+  .phone iframe { width: 390px; height: 844px; border: 0; transform: scale(0.769); transform-origin: 0 0; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .icons div { background: #FFF6DC; border-radius: 16px; padding: 10px; text-align: center; font-size: 14px; font-weight: 700; }
+  .icons svg { margin: 0 auto 6px; }
+</style>
+</head>
+<body>
+<h1>あさの ダッシュボード サンプル一覧</h1>
+<p class="note">ぜんぶ サンプルの天気・電車・ニュースで表示しています（本物のデータではありません）。</p>
+
+<h2>きせつ × てんき</h2>
+<p class="note">冬 12〜2月（ペンギン）／春 3〜5月（ひよこ）／つゆ 6/1〜7/15（かえる）／夏 7/16〜9月（くじら）／秋 10〜11月（りす）</p>
+<div class="grid" id="seasons"></div>
+
+<h2>とくべつな天気</h2>
+<div class="grid" id="special"></div>
+
+<h2>ぎょうじ（その期間だけ かざりが かわる）</h2>
+<div class="grid" id="events"></div>
+
+<h2>天気アイコン</h2>
+<div class="icons" id="icons"></div>
+
+<h2>スマホ（たて）</h2>
+<div class="phones" id="phones"></div>
+
+<script src="js/config.js"></script>
+<script src="js/art.js"></script>
+<script>
+  function tv(id, q, cap) {
+    var f = document.createElement('figure');
+    f.innerHTML = '<div class="tv"><iframe loading="lazy" src="index.html?demo=1&layout=tv&' + q + '"></iframe></div><figcaption>' + cap + '</figcaption>';
+    document.getElementById(id).appendChild(f);
+  }
+  var S = [
+    ['winter', '2027-01-20', 'ふゆ'], ['spring', '2027-04-14', 'はる'], ['tsuyu', '2027-06-17', 'つゆ'],
+    ['summer', '2027-08-18', 'なつ'], ['autumn', '2027-10-13', 'あき']
+  ];
+  var WX = [['sun', 'はれ'], ['cloud', 'くもり'], ['rain', 'あめ']];
+  S.forEach(function (s) {
+    WX.forEach(function (w) { tv('seasons', 'date=' + s[1] + 'T07:30&demowx=' + w[0], s[2] + '・' + w[1]); });
+    if (s[0] === 'winter') tv('seasons', 'date=' + s[1] + 'T07:30&demowx=snow', s[2] + '・ゆき');
+  });
+  tv('special', 'date=2027-06-24T07:30&demowx=heavyrain', 'おおあめ（つゆ）');
+  tv('special', 'date=2027-08-18T07:30&demowx=thunder', 'かみなり（なつ）');
+  tv('special', 'date=2027-08-19T07:30&demowx=sun&hot=37', 'もうしょ日（なつ）');
+  tv('special', 'date=2027-01-21T07:30&demowx=snow', 'ゆき（ふゆ）');
+  tv('special', 'date=2026-12-21T07:30', 'にわか雨＋電車ちえん（いつもの サンプル）');
+  var EV = [
+    ['christmas', '2026-12-24', 'クリスマス（12/1〜25）'], ['newyear', '2027-01-01', 'おしょうがつ（1/1〜7）'],
+    ['setsubun', '2027-02-03', 'せつぶん（2/1〜3）'], ['hinamatsuri', '2027-03-03', 'ひなまつり（2/25〜3/3）'],
+    ['birthday', '2027-03-20', 'おたんじょうび（当日だけ）'], ['kodomo', '2027-05-05', 'こどもの日（4/25〜5/5）'],
+    ['tanabata', '2027-07-07', 'たなばた（7/1〜7）'], ['halloween', '2027-10-31', 'ハロウィン（10/25〜31）']
+  ];
+  EV.forEach(function (e) { tv('events', 'date=' + e[1] + 'T07:30&demowx=sun&event=' + e[0], e[2]); });
+  ['sun', 'suncloud', 'cloud', 'rain', 'heavyrain', 'thunder', 'snow', 'heavysnow', 'hot', 'veryhot', 'cold', 'wind', 'moon'].forEach(function (k) {
+    var lab = { sun: 'はれ', suncloud: 'はれ時々くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ', thunder: 'かみなり', snow: 'ゆき', heavysnow: 'おおゆき', hot: 'あつい（30°〜）', veryhot: 'もうしょ（35°〜）', cold: 'さむい（0°未満）', wind: 'つよい風', moon: 'よる はれ' }[k];
+    var d = document.createElement('div'); d.innerHTML = Art.weatherIcon(k, 96) + lab;
+    document.getElementById('icons').appendChild(d);
+  });
+  [['date=2026-12-21T07:30', 'ふゆ・にわか雨'], ['date=2027-08-18T17:30&demowx=sun&hot=36', 'なつ・もうしょ日（夕方）']].forEach(function (p) {
+    var d = document.createElement('div'); d.className = 'phone';
+    d.innerHTML = '<iframe loading="lazy" src="index.html?demo=1&layout=phone&' + p[0] + '"></iframe>';
+    var f = document.createElement('figure'); f.appendChild(d);
+    f.insertAdjacentHTML('beforeend', '<figcaption>' + p[1] + '</figcaption>');
+    document.getElementById('phones').appendChild(f);
+  });
+  function scale() {
+    var fr = document.querySelectorAll('.tv');
+    for (var i = 0; i < fr.length; i++) fr[i].firstChild.style.transform = 'scale(' + (fr[i].clientWidth / 1920) + ')';
+  }
+  window.addEventListener('resize', scale); scale();
+</script>
+</body>
+</html>
