@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ウィジェット サンプル一覧</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 20px; background: #E9EEF5; font-family: 'Zen Maru Gothic', sans-serif; color: #3A2A18; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  h2 { margin: 30px 0 4px; font-size: 19px; color: #2B3A55; }
+  p.note { margin: 0 0 10px; font-size: 13px; color: #5A6578; line-height: 1.6; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .cap { font-size: 12px; font-weight: 700; color: #5A6578; margin-top: 5px; text-align: center; }
+  /* iPhone 13 のウィジェットの大きさ（pt） */
+  .w { border-radius: 22px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.15); position: relative; }
+  .w.small { width: 170px; height: 170px; }
+  .w.medium { width: 364px; height: 170px; }
+  .w.large { width: 364px; height: 382px; }
+  .sw-col, .sw-row { display: flex; min-width: 0; box-sizing: border-box; }
+  .sw-col { flex-direction: column; }
+  .sw-row { flex-direction: row; }
+  .sw-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: -apple-system, 'SF Pro Rounded', 'Zen Maru Gothic', sans-serif; line-height: 1.2; min-width: 0; }
+  .sw-t.multi { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; }
+  .sw-sym { display: flex; align-items: center; justify-content: center; flex: none; }
+  .wrap { max-width: 1200px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>iPhone ウィジェット サンプル一覧</h1>
+<p class="note">
+  ぜんぶ サンプルの天気・電車で表示しています（本物のデータではありません）。<br>
+  Scriptable の ウィジェットを、ブラウザで まねして かいた見た目です。天気のマークは iPhone では すこし ちがう形（iPhone の きごう）になります。<br>
+  <a href="samples.html">がめん（スマホ・テレビ）の サンプルは こちら</a>。<br>
+  大きさは iPhone 13 の ばあい（小・中・大）。19じを すぎると「あした」の よほうに かわります。
+</p>
+<div id="out"></div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SYM = {
+    'sun.max.fill': '☀️', 'cloud.sun.fill': '⛅️', 'cloud.fill': '☁️', 'umbrella.fill': '☂️',
+    'cloud.heavyrain.fill': '🌧️', 'snowflake': '❄️', 'cloud.bolt.rain.fill': '⛈️'
+  };
+  function css(c) {
+    if (!c) return '';
+    var h = c.hex.replace('#', ''), a = c.alpha == null ? 1 : c.alpha;
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')';
+  }
+  function seasonOf(d) {
+    var m = d.getMonth() + 1, x = m * 100 + d.getDate();
+    if (m === 12 || m <= 2) return 'winter';
+    if (m <= 5) return 'spring';
+    if (x <= 715) return 'tsuyu';
+    if (m <= 9) return 'summer';
+    return 'autumn';
+  }
+
+  /* ---- Scriptable の まね ---- */
+  function makeEnv(fixed, sc, holder) {
+    function FakeDate() {
+      var a = Array.prototype.slice.call(arguments);
+      if (!a.length) a = [fixed.getTime()];
+      return new (Function.prototype.bind.apply(Date, [null].concat(a)))();
+    }
+    FakeDate.now = function () { return fixed.getTime(); };
+    FakeDate.prototype = Date.prototype;
+
+    function Color(hex, alpha) { this.hex = hex; this.alpha = alpha; }
+    function Size(w, h) { this.width = w; this.height = h; }
+    function Rect(x, y, w, h) { this.x = x; this.y = y; this.width = w; this.height = h; }
+    function Point(x, y) { this.x = x; this.y = y; }
+    function Path() { this.pts = []; }
+    Path.prototype.move = function (p) { this.pts.push(['m', p]); };
+    Path.prototype.addLine = function (p) { this.pts.push(['l', p]); };
+    var Font = {
+      systemFont: function (s) { return { size: s, w: 500 }; },
+      boldRoundedSystemFont: function (s) { return { size: s, w: 800 }; }
+    };
+    var SFSymbol = { named: function (n) { return { image: { sym: SYM[n] || '?' } }; } };
+
+    function Stack(el, vertical, isWidget) {
+      this.el = el; this.vertical = vertical; this.isWidget = isWidget; this.spacing = 0;
+      el.className = vertical ? 'sw-col' : 'sw-row';
+      el.style.alignItems = isWidget ? 'center' : 'flex-start';
+    }
+    Stack.prototype.layoutVertically = function () { this.vertical = true; this.el.className = 'sw-col'; };
+    Stack.prototype.layoutHorizontally = function () { this.vertical = false; this.el.className = 'sw-row'; };
+    Stack.prototype.centerAlignContent = function () { this.el.style.alignItems = 'center'; };
+    Stack.prototype.setPadding = function (t, l, b, r) { this.el.style.padding = t + 'px ' + r + 'px ' + b + 'px ' + l + 'px'; };
+    Object.defineProperty(Stack.prototype, 'backgroundColor', { set: function (c) { this.el.style.background = css(c); } });
+    Object.defineProperty(Stack.prototype, 'cornerRadius', { set: function (r) { this.el.style.borderRadius = r + 'px'; } });
+    Stack.prototype._add = function (el) {
+      if (this.spacing && this.el.childNodes.length) el.style[this.vertical ? 'marginTop' : 'marginLeft'] = this.spacing + 'px';
+      this.el.appendChild(el); return el;
+    };
+    Stack.prototype.addStack = function () {
+      var s = new Stack(document.createElement('div'), false, false); s.parent = this;
+      s.el.style.flex = 'none'; this._add(s.el);
+      if (this.isWidget) s.el.style.maxWidth = '100%';
+      return s;
+    };
+    Stack.prototype.addSpacer = function (n) {
+      var d = document.createElement('div');
+      if (n == null) {
+        d.style.flex = '1 1 0';
+        // のびる すきまが ある スタックは、親いっぱいに ひろがる（Scriptable と おなじ）
+        if (this.parent) { if (this.parent.vertical) this.el.style.alignSelf = 'stretch'; else this.el.style.flex = '1 1 auto'; }
+      } else { d.style.flex = 'none'; d.style[this.vertical ? 'height' : 'width'] = n + 'px'; }
+      this.el.appendChild(d);
+    };
+    Stack.prototype.addText = function (s) {
+      var d = document.createElement('div'); d.className = 'sw-t'; d.textContent = s;
+      if (this.isWidget) { d.style.alignSelf = 'stretch'; d.style.textAlign = 'left'; }
+      this._add(d);
+      var o = {
+        rightAlignText: function () { d.style.textAlign = 'right'; },
+        leftAlignText: function () { d.style.textAlign = 'left'; },
+        centerAlignText: function () { d.style.textAlign = 'center'; }
+      };
+      Object.defineProperty(o, 'font', { set: function (f) { d.style.fontSize = f.size + 'px'; d.style.fontWeight = f.w; } });
+      Object.defineProperty(o, 'textColor', { set: function (c) { d.style.color = css(c); } });
+      Object.defineProperty(o, 'lineLimit', { set: function (n) { if (n > 1) { d.classList.add('multi'); d.style.webkitLineClamp = n; } } });
+      o.minimumScaleFactor = 1;
+      return o;
+    };
+    Stack.prototype.addImage = function (img) {
+      var d = document.createElement('div'); this._add(d);
+      var o = {};
+      if (img && img.sym) {
+        d.className = 'sw-sym'; d.textContent = img.sym;
+        Object.defineProperty(o, 'imageSize', { set: function (s) { d.style.width = s.width + 'px'; d.style.height = s.height + 'px'; d.style.fontSize = Math.round(s.height * 0.86) + 'px'; } });
+        Object.defineProperty(o, 'tintColor', { set: function () {} });
+      } else {
+        var im = document.createElement('img'); im.src = img; d.appendChild(im); d.style.flex = 'none';
+        if (this.isWidget) d.style.alignSelf = 'center';
+        Object.defineProperty(o, 'imageSize', { set: function (s) { im.style.width = s.width + 'px'; im.style.height = s.height + 'px'; im.style.display = 'block'; } });
+      }
+      return o;
+    };
+    function ListWidget() {
+      var el = document.createElement('div');
+      Stack.call(this, el, true, true);
+      holder.appendChild(el);
+      el.style.width = '100%'; el.style.height = '100%'; el.style.boxSizing = 'border-box';
+    }
+    ListWidget.prototype = Object.create(Stack.prototype);
+    ListWidget.prototype.presentMedium = function () {};
+
+    function DrawContext() { this.cv = document.createElement('canvas'); this.align = 'left'; this.font = { size: 12, w: 500 }; this.fill = '#000'; this.tc = '#000'; }
+    Object.defineProperty(DrawContext.prototype, 'size', { set: function (s) {
+      this.cv.width = s.width * 2; this.cv.height = s.height * 2; this.g = this.cv.getContext('2d'); this.g.scale(2, 2);
+    } });
+    DrawContext.prototype.setFillColor = function (c) { this.fill = css(c); };
+    DrawContext.prototype.fillRect = function (r) { this.g.fillStyle = this.fill; this.g.fillRect(r.x, r.y, r.width, r.height); };
+    DrawContext.prototype.addPath = function (p) { this.path = p; };
+    DrawContext.prototype.setStrokeColor = function (c) { this.stroke = css(c); };
+    DrawContext.prototype.setLineWidth = function (w) { this.lw = w; };
+    DrawContext.prototype.strokePath = function () {
+      var g = this.g; g.beginPath();
+      this.path.pts.forEach(function (q) { if (q[0] === 'm') g.moveTo(q[1].x, q[1].y); else g.lineTo(q[1].x, q[1].y); });
+      g.strokeStyle = this.stroke; g.lineWidth = this.lw; g.lineJoin = 'round'; g.stroke();
+    };
+    DrawContext.prototype.setTextAlignedCenter = function () { this.align = 'center'; };
+    DrawContext.prototype.setTextAlignedLeft = function () { this.align = 'left'; };
+    DrawContext.prototype.setFont = function (f) { this.font = f; };
+    DrawContext.prototype.setTextColor = function (c) { this.tc = css(c); };
+    DrawContext.prototype.drawTextInRect = function (t, r) {
+      var g = this.g; g.font = this.font.w + ' ' + this.font.size + "px -apple-system, 'Zen Maru Gothic', sans-serif";
+      g.fillStyle = this.tc; g.textBaseline = 'top'; g.textAlign = this.align;
+      g.fillText(t, this.align === 'center' ? r.x + r.width / 2 : r.x, r.y);
+    };
+    DrawContext.prototype.getImage = function () { return this.cv.toDataURL(); };
+
+    function Request(u) { this.u = u; }
+    Request.prototype.loadJSON = function () {
+      var u = this.u;
+      return Promise.resolve(/open-meteo/.test(u)
+        ? window.Demo.forecast(fixed, sc.wx, sc.wx ? seasonOf(fixed) : null, sc.hot || 0)
+        : window.Demo.relayFor(sc.wx));
+    };
+    return {
+      Date: FakeDate, Color: Color, Size: Size, Rect: Rect, Point: Point, Path: Path, Font: Font, SFSymbol: SFSymbol,
+      ListWidget: ListWidget, DrawContext: DrawContext, Request: Request,
+      config: { runsInWidget: true, widgetFamily: sc.fam },
+      Script: { setWidget: function () {}, complete: function () {} }
+    };
+  }
+
+  var SRC;
+  function run(sc, fam, box) {
+    var env = makeEnv(new Date(sc.date), { wx: sc.wx, hot: sc.hot, fam: fam }, box);
+    var AF = Object.getPrototypeOf(async function () {}).constructor;
+    var fn = new AF(Object.keys(env).join(','), SRC);
+    return fn.apply(null, Object.keys(env).map(function (k) { return env[k]; }));
+  }
+
+  var SC = [
+    { t: 'はれ（はる・あさ）', date: '2027-04-14T07:30', wx: 'sun' },
+    { t: 'くもり（あき・あさ）', date: '2027-10-13T07:30', wx: 'cloud' },
+    { t: 'にわか雨 ＋ 電車ちえん（いつもの サンプル）', date: '2026-12-21T07:30' },
+    { t: 'あめ（つゆ）', date: '2027-06-17T07:30', wx: 'rain' },
+    { t: 'おおあめ（つゆ）', date: '2027-06-24T07:30', wx: 'heavyrain' },
+    { t: 'かみなり（なつ）', date: '2027-08-18T07:30', wx: 'thunder' },
+    { t: 'ゆき（ふゆ）', date: '2027-01-21T07:30', wx: 'snow' },
+    { t: 'もうしょ日（なつ）', date: '2027-08-19T07:30', wx: 'sun', hot: 37 },
+    { t: 'よる 21じ（あしたの よほうに かわる）', date: '2027-01-20T21:00', wx: 'cloud' }
+  ];
+
+  fetch('widget/asa-widget.js?v=' + Date.now()).then(function (r) { return r.text(); }).then(function (src) {
+    SRC = src;
+    var out = document.getElementById('out');
+    SC.forEach(function (sc) {
+      var h = document.createElement('h2'); h.textContent = sc.t; out.appendChild(h);
+      var row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+      ['small', 'medium', 'large'].forEach(function (fam) {
+        var f = document.createElement('div');
+        var box = document.createElement('div'); box.className = 'w ' + fam; f.appendChild(box);
+        var c = document.createElement('div'); c.className = 'cap'; c.textContent = { small: '小', medium: '中', large: '大' }[fam]; f.appendChild(c);
+        row.appendChild(f);
+        run(sc, fam, box).catch(function (e) { box.textContent = 'エラー: ' + e.message; });
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

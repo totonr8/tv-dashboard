@@ -140,7 +140,7 @@ function timelineImage(tl, W, Hh) {
   dc.opaque = false;
   dc.respectScreenScale = true;
   const n = tl.length, cw = W / n;
-  const top = 34, bot = Hh - 30;
+  const top = 52, bot = Hh - 30;
   let mn = Infinity, mx = -Infinity;
   tl.forEach((p) => { mn = Math.min(mn, p.t); mx = Math.max(mx, p.t); });
   if (mx - mn < 4) { mx += 2; mn -= 2; }
@@ -162,13 +162,20 @@ function timelineImage(tl, W, Hh) {
     if (i % 3 === 0) {
       dc.setFont(Font.systemFont(13)); dc.drawTextInRect(p.emoji, new Rect(X(i) - 12, 14, 24, 18));
       dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#7A6A55'));
-      dc.drawTextInRect((p.h === 0 ? 'あした ' : '') + p.h + 'じ', new Rect(X(i) - 24, Hh - 13, 48, 12));
+      const lab = p.h + 'じ';
+      if (i === 0) { dc.setTextAlignedLeft(); dc.drawTextInRect(lab, new Rect(0, Hh - 13, 48, 12)); dc.setTextAlignedCenter(); }
+      else dc.drawTextInRect(lab, new Rect(X(i) - 24, Hh - 13, 48, 12));
     }
-    if (p.h === 0 && i) { dc.setFillColor(new Color('#D9A85B')); dc.fillRect(new Rect(i * cw - 0.5, 0, 1, Hh - 14)); }
+    if (p.h === 0 && i) {
+      dc.setFillColor(new Color('#D9A85B')); dc.fillRect(new Rect(i * cw - 0.5, 0, 1, Hh - 14));
+      dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#B07A2A'));
+      dc.setTextAlignedLeft(); dc.drawTextInRect('あした', new Rect(i * cw + 3, 0, 40, 12)); dc.setTextAlignedCenter();
+    }
     if (showT && i % 3 === 0) {
       dc.setFont(Font.boldRoundedSystemFont(10));
       dc.setTextColor(new Color(p.t === mx ? '#C2401E' : (p.t === mn ? '#1F5FA8' : '#3A2A18')));
-      dc.drawTextInRect(Math.round(p.t) + '°', new Rect(X(i) - 16, Y(p.t) - 15, 32, 13));
+      if (i === 0) { dc.setTextAlignedLeft(); dc.drawTextInRect(Math.round(p.t) + '°', new Rect(0, Y(p.t) - 15, 32, 13)); dc.setTextAlignedCenter(); }
+      else dc.drawTextInRect(Math.round(p.t) + '°', new Rect(X(i) - 16, Y(p.t) - 15, 32, 13));
     }
   });
   dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#B23A1C'));
@@ -228,8 +235,8 @@ function render(d, family) {
   if (family === 'large') {
     if (d.timeline.length > 1) {
       w.addSpacer(8);
-      const im = w.addImage(timelineImage(d.timeline, 300, 104));
-      im.imageSize = new Size(300, 104);
+      const im = w.addImage(timelineImage(d.timeline, 316, 126));
+      im.imageSize = new Size(316, 126);
     }
     w.addSpacer(8);
     const wk = w.addStack(); wk.layoutHorizontally();
