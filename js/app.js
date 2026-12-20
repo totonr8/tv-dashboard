@@ -327,6 +327,16 @@
   loadWeather();
   loadRelay();
   setInterval(render, 30 * 1000);
+  // テレビのスタンバイから戻ったら（時計がとんだら）すぐ読みなおす
+  var lastTick = Date.now();
+  setInterval(function () {
+    var t = Date.now();
+    if (t - lastTick > 3 * 60 * 1000) { loadWeather(); loadRelay(); render(); }
+    lastTick = t;
+  }, 20 * 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { loadWeather(); loadRelay(); render(); }
+  });
   setInterval(loadWeather, C.weatherEveryMin * 60 * 1000);
   setInterval(loadRelay, C.relayEveryMin * 60 * 1000);
   // ひとばんに一回、ページごと読みなおす（あたらしい版にも入れかわる）
