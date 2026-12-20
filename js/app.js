@@ -130,6 +130,18 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  /* ---------- 遅延のくわしい内容（いつから・なにが・いつの情報か） ---------- */
+  function delayDetail(text) {
+    if (!text) return '';
+    var t = String(text), posted = '', since = '';
+    var pm = t.match(/[（(]\s*\d+月\d+日\s*(\d+)時(\d+)分\s*掲載\s*[)）]/);
+    if (pm) { posted = (+pm[1]) + ':' + pm[2] + ' じてん'; t = t.replace(pm[0], ''); }
+    var sm = t.match(/^\s*(\d{1,2}:\d{2})頃[、,]?/);
+    if (sm) { since = (+sm[1].split(':')[0]) + ':' + sm[1].split(':')[1] + 'ごろ から'; t = t.slice(sm[0].length); }
+    t = t.replace(/\s+/g, ' ').trim();
+    return '<div class="ldet">' + (since ? '<b>' + since + '</b> ' : '') + esc(t) + (posted ? ' <i>（' + posted + '）</i>' : '') + '</div>';
+  }
+
   /* ---------- 時計 ---------- */
   function clockSvg(h, m) {
     var nums = [[110, 40, 12], [150, 49, 1], [179, 78, 2], [190, 118, 3], [179, 158, 4], [150, 187, 5], [110, 198, 6], [70, 187, 7], [41, 158, 8], [30, 118, 9], [41, 78, 10], [70, 49, 11]];
@@ -281,7 +293,7 @@
       var badge = st === 'ok' ? '<div class="status ok">' + IC.ok + '<span>へいじょう</span></div>'
         : (st === 'late' ? '<div class="status late">' + IC.warn + '<span>' + esc(t.text || 'ちえん') + '</span></div>'
           : '<div class="status unknown"><span>' + (C.gasUrl || DEMO ? 'わからない' : 'せってい まだ') + '</span></div>');
-      o.push('<div class="line"><span class="n">' + esc(t.name) + '</span>' + badge + '</div>');
+      o.push('<div class="line"><span class="n">' + esc(t.name) + '</span>' + badge + (st === 'late' ? delayDetail(t.detail) : '') + '</div>');
     });
     o.push('</div></section>');
 
@@ -293,12 +305,15 @@
       } else h += '<div class="muted">' + empty + '</div>';
       return h + '</div>';
     }
+    // 電車がおくれているときは でんしゃ欄が大きくなるので、テレビでは ニュースを2本ずつに
+    var anyLate = !!(R && R.trains && R.trains.some(function (t) { return t.status === 'late' && t.detail; }));
+    var nMax = anyLate && !PORTRAIT ? 2 : 3;
     var nat = R && R.news ? R.news.slice(0, 2) : [];
-    if (R && R.news && R.news.length > 2) nat.push(R.news[R.news.length > 3 && d.getMinutes() % 2 ? 3 : 2]); // スポーツ／エンタメを1分ごとに交代
+    if (R && R.news && R.news.length > 2 && nMax > 2) nat.push(R.news[R.news.length > 3 && d.getMinutes() % 2 ? 3 : 2]); // スポーツ／エンタメを1分ごとに交代
     var waitMsg = C.gasUrl || DEMO ? 'よみこみちゅう…' : 'README の せっていを すると でます';
     o.push('<section class="card news grow">' +
       newsCol('ぜんこく', '#3E8A2E', nat, waitMsg) +
-      newsCol('かんさい', '#C8561A', R && R.kansai, R && R.news ? '（なかつぎを あたらしく すると でます）' : waitMsg));
+      newsCol('かんさい', '#C8561A', R && R.kansai && R.kansai.slice(0, nMax), R && R.news ? '（なかつぎを あたらしく すると でます）' : waitMsg));
     o.push('</section></div></div>');
 
     // 足もと

@@ -71,6 +71,9 @@ html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; margin: 0; 
 .status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status.ok { background: #CDEFC0; color: #22571A; }
 .status.late { background: #FFC27F; color: #5A2600; }
+.ldet { font-size: 18px; font-weight: 700; line-height: 1.35; color: #5A2600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ldet b { color: #B23A1C; font-weight: 900; }
+.ldet i { font-style: normal; color: #7A6A55; font-size: 16px; }
 .status.unknown { background: #E4DDD0; color: #5A4A35; }
 
 .news { padding: 14px 28px; overflow: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
@@ -123,7 +126,8 @@ html.portrait, html.portrait body { overflow: auto; height: auto; min-height: 10
 .portrait .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .portrait .day .d { font-size: 22px; }
 .portrait .lines { grid-template-columns: 1fr; gap: 8px; }
-.portrait .line { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 14px; }
+.portrait .line { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 8px 14px; row-gap: 4px; }
+.portrait .ldet { flex-basis: 100%; font-size: 20px; -webkit-line-clamp: 4; }
 .portrait .line .n { font-size: 26px; }
 .portrait .news { grid-template-columns: 1fr; gap: 14px; padding: 16px 20px; }
 .portrait .nrow .tt { font-size: 22px; }

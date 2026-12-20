@@ -45,7 +45,7 @@
   var RELAY = {
     trains: [
       { name: '阪急京都線', status: 'ok', text: '' },
-      { name: 'JR京都線', status: 'late', text: 'やく10ぷん おくれ' },
+      { name: 'JR京都線', status: 'late', text: 'ちえん（おくれ）', detail: '07:12頃、高槻〜茨木駅間での車両点検の影響で、一部列車に遅れが出ています。（12月21日 7時20分掲載）' },
       { name: '東海道新幹線', status: 'ok', text: '' }
     ],
     news: [
