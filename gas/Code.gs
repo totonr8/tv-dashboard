@@ -19,6 +19,14 @@ var FEEDS = [
   { tag: 'エンタメ', url: 'https://news.yahoo.co.jp/rss/topics/entertainment.xml' }
 ];
 
+// 関西ローカル（Yahoo!ニュースの各社RSS）。京都新聞から1本＋関西のテレビ局から新しい順に2本
+var KANSAI_KYOTO = { tag: 'きょうと', url: 'https://news.yahoo.co.jp/rss/media/kyt/all.xml' };
+var KANSAI_TV = [
+  'https://news.yahoo.co.jp/rss/media/kantelev/all.xml', // 関西テレビ
+  'https://news.yahoo.co.jp/rss/media/ytv/all.xml',      // 読売テレビ
+  'https://news.yahoo.co.jp/rss/media/mbsnews/all.xml'   // MBS
+];
+
 // 気象庁 警報・注意報（京都府 / 京都市）
 var JMA_URL = 'https://www.jma.go.jp/bosai/warning/data/warning/260000.json';
 var JMA_AREA = '2610000'; // 京都市
@@ -29,6 +37,7 @@ function doGet() {
   var body = hit || JSON.stringify({
     trains: safe(getTrains, []),
     news: safe(getNews, []),
+    kansai: safe(getKansai, []),
     warnings: safe(getWarnings, []),
     at: new Date().toISOString()
   });
@@ -84,6 +93,32 @@ function getNews() {
   return out;
 }
 
+/* ---------- 関西ローカル ---------- */
+function feedItems(url) {
+  var doc = XmlService.parse(fetchText(url));
+  return doc.getRootElement().getChild('channel').getChildren('item').map(function (it) {
+    return {
+      title: it.getChildText('title').replace(/\s*[（(][^（()）]*[)）]\s*$/, ''), // 末尾の（媒体名）をとる
+      time: new Date(it.getChildText('pubDate')).getTime() || 0
+    };
+  });
+}
+function getKansai() {
+  var out = [];
+  try {
+    var k = feedItems(KANSAI_KYOTO.url)[0];
+    if (k) out.push({ tag: 'きょうと', title: k.title });
+  } catch (e) { /* とばす */ }
+  var tv = [];
+  KANSAI_TV.forEach(function (u) { try { tv = tv.concat(feedItems(u).slice(0, 5)); } catch (e) { /* とばす */ } });
+  tv.sort(function (a, b) { return b.time - a.time; });
+  for (var i = 0; i < tv.length && out.length < 3; i++) {
+    var dup = out.some(function (o) { return o.title === tv[i].title; });
+    if (!dup) out.push({ tag: 'かんさい', title: tv[i].title });
+  }
+  return out;
+}
+
 /* ---------- 注意報・警報（発表中のコード一覧） ---------- */
 function getWarnings() {
   var j = JSON.parse(fetchText(JMA_URL));
@@ -101,5 +136,5 @@ function getWarnings() {
 
 /* エディタで「実行」してログを見る用 */
 function test() {
-  console.log(JSON.stringify({ trains: getTrains(), news: getNews(), warnings: getWarnings() }, null, 2));
+  console.log(JSON.stringify({ trains: getTrains(), news: getNews(), kansai: getKansai(), warnings: getWarnings() }, null, 2));
 }

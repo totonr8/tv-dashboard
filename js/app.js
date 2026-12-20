@@ -260,13 +260,20 @@
     });
     o.push('</div></section>');
 
-    // ニュース
-    o.push('<section class="card news grow"><span class="title">' + IC.news + 'ニュース</span>');
-    if (R && R.news && R.news.length) {
-      R.news.slice(0, 5).forEach(function (n) { o.push('<div class="nrow"><span class="tag">' + esc(n.tag) + '</span><span class="tt">' + esc(n.title) + '</span></div>'); });
-    } else {
-      o.push('<div class="muted">' + (C.gasUrl ? 'よみこみちゅう…' : 'ニュースは README の せっていを すると でます') + '</div>');
+    // ニュース（ぜんこく ／ かんさい）
+    function newsCol(title, color, list, empty) {
+      var h = '<div class="ncol"><span class="title" style="font-size:26px">' + IC.news + title + '</span>';
+      if (list && list.length) {
+        list.forEach(function (n) { h += '<div class="nrow"><span class="tag" style="background:' + color + '">' + esc(n.tag) + '</span><span class="tt">' + esc(n.title) + '</span></div>'; });
+      } else h += '<div class="muted">' + empty + '</div>';
+      return h + '</div>';
     }
+    var nat = R && R.news ? R.news.slice(0, 2) : [];
+    if (R && R.news && R.news.length > 2) nat.push(R.news[R.news.length > 3 && d.getMinutes() % 2 ? 3 : 2]); // スポーツ／エンタメを1分ごとに交代
+    var waitMsg = C.gasUrl || DEMO ? 'よみこみちゅう…' : 'README の せっていを すると でます';
+    o.push('<section class="card news grow">' +
+      newsCol('ぜんこく', '#3E8A2E', nat, waitMsg) +
+      newsCol('かんさい', '#C8561A', R && R.kansai, R && R.news ? '（なかつぎを あたらしく すると でます）' : waitMsg));
     o.push('</section></div></div>');
 
     // 足もと
