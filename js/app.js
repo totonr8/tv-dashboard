@@ -26,8 +26,13 @@
   /* ---------- 画面サイズ合わせ ---------- */
   function fit() {
     var st = document.getElementById('stage');
-    var k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-    st.style.transform = 'translate(' + Math.round((window.innerWidth - 1920 * k) / 2) + 'px,' + Math.round((window.innerHeight - 1080 * k) / 2) + 'px) scale(' + k + ')';
+    // 画面の大きさ（ブラウザによって取り方がちがうので小さいほうを使う）
+    var de = document.documentElement;
+    var vw = Math.min(window.innerWidth || 99999, de.clientWidth || 99999);
+    var vh = Math.min(window.innerHeight || 99999, de.clientHeight || 99999);
+    if (window.visualViewport) { vw = Math.min(vw, window.visualViewport.width); vh = Math.min(vh, window.visualViewport.height); }
+    var k = Math.min(vw / 1920, vh / 1080) * (Q.zoom ? parseFloat(Q.zoom) : 1);
+    st.style.transform = 'translate(' + Math.round((vw - 1920 * k) / 2) + 'px,' + Math.round((vh - 1080 * k) / 2) + 'px) scale(' + k + ')';
   }
 
   /* ---------- 季節・行事 ---------- */
@@ -299,6 +304,8 @@
   /* ---------- スタート ---------- */
   fit();
   window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  setTimeout(fit, 1000);
   render();
   loadWeather();
   loadRelay();
