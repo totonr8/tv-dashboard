@@ -7,11 +7,13 @@ const GAS = 'https://script.google.com/macros/s/AKfycbyH3unGuG35ldc7bVOK1W_pOC8L
 const PAGE = 'https://totonr8.github.io/tv-dashboard/';
 const BIKE_HOURS = [8, 17];
 const WET_MM = 0.3, WET_POP = 60;
+const TEMP_GAP = 3;   // きょうより 3°以上 たかい→あか / ひくい→あお
 
 const C = {
   bg: new Color('#FFF6DC'), text: new Color('#3A2A18'), sub: new Color('#7A6A55'),
   hi: new Color('#C2401E'), lo: new Color('#1F5FA8'), ok: new Color('#2E7D2A'), ng: new Color('#C8561A'),
-  okBg: new Color('#CDEFC0'), ngBg: new Color('#FFC27F')
+  okBg: new Color('#CDEFC0'), ngBg: new Color('#FFC27F'),
+  warmBg: new Color('#FFB8A3'), coldBg: new Color('#A9CCF5')
 };
 
 /* ---------- データ ---------- */
@@ -264,7 +266,11 @@ function render(d, family) {
     d.week.forEach((x, i) => {
       if (i) wk.addSpacer();
       const c = wk.addStack(); c.layoutVertically(); c.centerAlignContent();
-      T(c, x.label, 11, C.sub); c.addSpacer(2); icon(c, x.kind, 22); c.addSpacer(2);
+      const diff = x.hi - d.hi;
+      const mark = diff >= TEMP_GAP ? '▲' : (diff <= -TEMP_GAP ? '▼' : '');
+      if (mark) { c.backgroundColor = mark === '▲' ? C.warmBg : C.coldBg; c.cornerRadius = 10; }
+      c.setPadding(3, 3, 4, 3);
+      T(c, x.label + mark, 11, mark ? C.text : C.sub); c.addSpacer(2); icon(c, x.kind, 22); c.addSpacer(2);
       const h2 = c.addStack(); T(h2, x.hi + '°', 12, C.hi); T(h2, '/', 11, C.sub); T(h2, x.lo + '°', 12, C.lo);
       c.addSpacer(3);
       pill(c, '🚲' + (x.bike ? '○' : '×'), x.bike, 11);
