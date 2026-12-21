@@ -53,7 +53,7 @@ const SYMBOL = { sun: 'sun.max.fill', suncloud: 'cloud.sun.fill', cloud: 'cloud.
 const SYMBOL_COLOR = { sun: '#F59A1B', suncloud: '#F59A1B', cloud: '#8C9BAA', rain: '#4A90E2', heavyrain: '#2F64B8', snow: '#4AA3E0', thunder: '#C98A00' };
 const WORD = { sun: 'はれ', suncloud: 'はれ時々くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ', snow: 'ゆき', thunder: 'かみなり' };
 
-function build(w, relay, now) {
+function build(w, relay, now, nc) {
   const tomorrow = now.getHours() >= 19;
   const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (tomorrow ? 1 : 0));
   const key = ymd(target);
@@ -125,7 +125,7 @@ function build(w, relay, now) {
   }
 
   return {
-    timeline: tl,
+    timeline: tl, nc: nowcastInfo(nc, now),
     label: tomorrow ? 'あした' : 'きょう', kind: kind, word: WORD[kind],
     hi: Math.round(D.temperature_2m_max[di]), lo: Math.round(D.temperature_2m_min[di]), pop: pop,
     umb: umb, bike: bike, trains: trains, week: week,
@@ -206,11 +206,63 @@ function timelineImage(tl, W, Hh) {
   return dc.getImage();
 }
 
+/* ---------- あめ もうすぐ（ナウキャスト） ---------- */
+function rainWord(mm) { return mm < 1 ? 'ぱらぱら' : mm < 10 ? 'よわい' : mm < 20 ? 'つよめ' : mm < 50 ? 'つよい' : 'はげしい'; }
+function hm(t) { return t.getHours() + ':' + pad(t.getMinutes()); }
+function nowcastInfo(nc, now) {
+  if (!nc || !nc.steps || !nc.steps.length) return null;
+  const at = new Date(nc.at);
+  if (now - at > 25 * 60000) return null;              // ふるすぎる
+  const st = nc.steps.map((x) => ({ t: new Date(at.getTime() + x.min * 60000), mm: x.mm }))
+    .filter((x) => x.t >= new Date(now.getTime() - 5 * 60000));
+  if (!st.length) return null;
+  const max = Math.max(...st.map((x) => x.mm));
+  let msg, short, alert = false;
+  if (st[0].mm > 0) {
+    const stop = st.findIndex((x, i) => i && x.mm === 0 && st.slice(i).every((y) => y.mm === 0));
+    msg = 'いま あめ（' + rainWord(max) + '）' + (stop > 0 ? '→ ' + hm(st[stop].t) + 'ごろ やみそう' : '→ 1じかんは つづきそう');
+    short = stop > 0 ? 'あめ 〜' + hm(st[stop].t) : 'いま あめ';
+    alert = true;
+  } else {
+    const f = st.find((x) => x.mm > 0);
+    if (f) { msg = hm(f.t) + 'ごろ から あめ！（' + rainWord(max) + '）'; short = hm(f.t) + ' から あめ！'; alert = true; }
+    else msg = short = '1じかん いない あめ なし';
+  }
+  return { msg: msg, short: short, alert: alert, max: max, steps: st };
+}
+function nowcastLine(stack, info, size, isShort) {
+  const p = stack.addStack();
+  p.backgroundColor = new Color(info.alert ? '#2F7FC8' : '#DDEBF7');
+  p.cornerRadius = 8; p.setPadding(3, 8, 3, 8);
+  T(p, (info.alert ? '☔️ ' : '🌂 ') + (isShort ? info.short : info.msg), size, info.alert ? Color.white() : C.sub);
+  return p;
+}
+function nowcastImage(info, W, Hh) {
+  const dc = new DrawContext();
+  dc.size = new Size(W, Hh); dc.opaque = false; dc.respectScreenScale = true;
+  const st = info.steps, n = st.length, cw = W / n, bot = Hh - 13;
+  dc.setFillColor(new Color('#DDEBF7')); dc.fillRect(new Rect(0, bot, W, 1));
+  st.forEach((x, i) => {
+    if (x.mm <= 0) return;
+    const h = Math.max(3, Math.min(1, Math.log10(x.mm + 1) / Math.log10(51)) * (bot - 2));
+    dc.setFillColor(new Color(x.mm >= 20 ? '#1A3F80' : (x.mm >= 5 ? '#2F7FC8' : '#7DB9F0')));
+    dc.fillRect(new Rect(i * cw + 1, bot - h, cw - 2, h));
+  });
+  dc.setFont(Font.boldRoundedSystemFont(9)); dc.setTextColor(new Color('#7A6A55'));
+  [0, Math.floor((n - 1) / 2), n - 1].forEach((i, k) => {
+    const lab = k === 0 ? 'いま' : hm(st[i].t);
+    if (k === 0) dc.setTextAlignedLeft(); else dc.setTextAlignedCenter();
+    const x = k === 0 ? 0 : (k === 2 ? W - 40 : i * cw + cw / 2 - 20);
+    dc.drawTextInRect(lab, new Rect(x, Hh - 11, 40, 11));
+  });
+  return dc.getImage();
+}
+
 function render(d, family) {
   const w = new ListWidget();
   w.backgroundColor = C.bg;
   w.url = PAGE;
-  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  w.refreshAfterDate = new Date(Date.now() + 10 * 60 * 1000);
   w.setPadding(12, 14, 12, 14);
   const bikeOk = d.bike.every((b) => b.ok);
   const lateTrains = d.trains.filter((t) => t.status === 'late');
@@ -223,6 +275,7 @@ function render(d, family) {
     const hl = tt.addStack(); T(hl, d.hi + '°', 18, C.hi); T(hl, ' / ', 14, C.sub); T(hl, d.lo + '°', 18, C.lo);
     w.addSpacer(6);
     T(w, '☂︎ ' + d.umb, 12);
+    if (d.nc && d.nc.alert) { w.addSpacer(4); nowcastLine(w, d.nc, 11, true); }
     w.addSpacer(4);
     pill(w, '🚲 ' + d.bike.map((b) => b.h + 'じ' + (b.ok ? '○' : '×')).join(' '), bikeOk, 12);
     w.addSpacer(4);
@@ -253,6 +306,16 @@ function render(d, family) {
     w.addSpacer(4);
     const det = w.addText(lateTrains[0].detail.replace(/[（(]\s*\d+月\d+日[^）)]*[)）]/, '').trim());
     det.font = Font.systemFont(11); det.textColor = C.ng; det.lineLimit = 2;
+  }
+
+  if (d.nc) {
+    w.addSpacer(6);
+    nowcastLine(w, d.nc, 12);
+    if (family === 'medium' && !lateTrains.length && d.nc.max > 0) {
+      w.addSpacer(4);
+      const ni = w.addImage(nowcastImage(d.nc, 320, 30));
+      ni.imageSize = new Size(320, 30);
+    }
   }
 
   if (family === 'large') {
@@ -289,9 +352,10 @@ async function main() {
     '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum' +
     '&timezone=Asia%2FTokyo&forecast_days=8';
-  const [weather, relay] = await Promise.all([
+  const [weather, relay, nc] = await Promise.all([
     getCached('weather', wUrl, 10, 10, (d) => d && d.hourly && d.daily),
-    getCached('relay', GAS, 8, 4, (d) => d && d.trains)
+    getCached('relay', GAS, 8, 4, (d) => d && d.trains),
+    getCached('nowcast', GAS + '?nowcast=1', 10, 4, (d) => d && d.steps)
   ]);
   let widget;
   if (!weather) {
@@ -299,7 +363,7 @@ async function main() {
     T(widget, 'てんきが とれなかった…', 13, C.sub);
     widget.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
   } else {
-    widget = render(build(weather, relay, now), config.widgetFamily || 'medium');
+    widget = render(build(weather, relay, now, nc), config.widgetFamily || 'medium');
   }
   if (config.runsInWidget) Script.setWidget(widget);
   else await widget.presentMedium();
