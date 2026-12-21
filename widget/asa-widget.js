@@ -2,7 +2,8 @@
 // 使い方は README の「iPhone ウィジェット」を見てください。
 // 小・中・大のウィジェットに対応。19時をすぎると「あした」の予報になります。
 
-const LAT = 34.98, LON = 135.69;
+// 天気をみる場所は なかつぎ（GAS）から もらう。とれないときだけ 京都市役所のあたり
+const FALLBACK_LOC = { lat: 35.0116, lon: 135.7681 };
 const GAS = 'https://script.google.com/macros/s/AKfycbyH3unGuG35ldc7bVOK1W_pOC8Lrjcp5B_TJgVpwiRIwvi0HIEr8ZOBdn3BW-M/exec';
 const PAGE = 'https://totonr8.github.io/tv-dashboard/';
 const BIKE_HOURS = [8, 17];
@@ -49,9 +50,9 @@ function cat(c) {
   if (c >= 95) return 'thunder';
   return 'cloud';
 }
-const SYMBOL = { sun: 'sun.max.fill', suncloud: 'cloud.sun.fill', cloud: 'cloud.fill', rain: 'umbrella.fill', heavyrain: 'cloud.heavyrain.fill', snow: 'snowflake', thunder: 'cloud.bolt.rain.fill' };
-const SYMBOL_COLOR = { sun: '#F59A1B', suncloud: '#F59A1B', cloud: '#8C9BAA', rain: '#4A90E2', heavyrain: '#2F64B8', snow: '#4AA3E0', thunder: '#C98A00' };
-const WORD = { sun: 'はれ', suncloud: 'はれ時々くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ', snow: 'ゆき', thunder: 'かみなり' };
+const SYMBOL = { heavysnow: 'snowflake', sun: 'sun.max.fill', suncloud: 'cloud.sun.fill', cloud: 'cloud.fill', rain: 'umbrella.fill', heavyrain: 'cloud.heavyrain.fill', snow: 'snowflake', thunder: 'cloud.bolt.rain.fill' };
+const SYMBOL_COLOR = { heavysnow: '#2F64B8', sun: '#F59A1B', suncloud: '#F59A1B', cloud: '#8C9BAA', rain: '#4A90E2', heavyrain: '#2F64B8', snow: '#4AA3E0', thunder: '#C98A00' };
+const WORD = { heavysnow: 'おおゆき', sun: 'はれ', suncloud: 'はれ時々くもり', cloud: 'くもり', rain: 'あめ', heavyrain: 'おおあめ', snow: 'ゆき', thunder: 'かみなり' };
 
 function build(w, relay, now, nc) {
   const tomorrow = now.getHours() >= 19;
@@ -75,8 +76,14 @@ function build(w, relay, now, nc) {
   else if (wetHours.length) kind = (n.snow || 0) > (n.rain || 0) ? 'snow' : (maxMm >= 20 ? 'heavyrain' : 'rain');
   else kind = (n.sun || 0) >= (n.cloud || 0) ? ((n.suncloud || 0) > (n.sun || 0) ? 'suncloud' : 'sun') : 'cloud';
 
+  // 気象庁の よほう（なかつぎ から）が あれば そちらを つかう
+  const J = relay && relay.jma && relay.jma.days ? relay.jma.days.find((x) => x.date === key) : null;
+  let word = WORD[kind];
+  if (J) { if (J.kind && SYMBOL[J.kind]) kind = J.kind; if (J.label) word = J.label; }
+
   // かさ
-  const sum = D.precipitation_sum[di] || 0, pop = D.precipitation_probability_max[di] || 0;
+  const sum = D.precipitation_sum[di] || 0;
+  const pop = J && J.pop != null ? J.pop : (D.precipitation_probability_max[di] || 0);
   let umb;
   if (!wetHours.length && pop < 50) umb = 'かさ いらない';
   else if (!wetHours.length) umb = 'ねんのため おりたたみ';
@@ -126,8 +133,9 @@ function build(w, relay, now, nc) {
 
   return {
     timeline: tl, nc: nowcastInfo(nc, now),
-    label: tomorrow ? 'あした' : 'きょう', kind: kind, word: WORD[kind],
-    hi: Math.round(D.temperature_2m_max[di]), lo: Math.round(D.temperature_2m_min[di]), pop: pop,
+    label: tomorrow ? 'あした' : 'きょう', kind: kind, word: word,
+    hi: J && J.hi != null ? J.hi : Math.round(D.temperature_2m_max[di]),
+    lo: J && J.lo != null ? J.lo : Math.round(D.temperature_2m_min[di]), pop: pop,
     umb: umb, bike: bike, trains: trains, week: week,
     at: pad(now.getHours()) + ':' + pad(now.getMinutes())
   };
@@ -234,7 +242,7 @@ function nowcastLine(stack, info, size, isShort) {
   const p = stack.addStack();
   p.backgroundColor = new Color(info.alert ? '#2F7FC8' : '#DDEBF7');
   p.cornerRadius = 8; p.setPadding(3, 8, 3, 8);
-  T(p, (info.alert ? '☔️ ' : '🌂 ') + (isShort ? info.short : info.msg), size, info.alert ? Color.white() : C.sub);
+  T(p, (info.alert ? '☔️ ' : '🌂 ') + (isShort ? info.short : info.msg), size, info.alert ? new Color('#FFFFFF') : C.sub);
   return p;
 }
 function nowcastImage(info, W, Hh) {
@@ -348,15 +356,22 @@ function render(d, family) {
 /* ---------- 実行 ---------- */
 async function main() {
   const now = new Date();
-  const wUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+  const wUrl = (loc) => 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
     '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum' +
     '&timezone=Asia%2FTokyo&forecast_days=8';
-  const [weather, relay, nc] = await Promise.all([
-    getCached('weather', wUrl, 10, 10, (d) => d && d.hourly && d.daily),
-    getCached('relay', GAS, 8, 4, (d) => d && d.trains),
-    getCached('nowcast', GAS + '?nowcast=1', 10, 4, (d) => d && d.steps)
+  const relayP = getCached('relay', GAS, 8, 4, (d) => d && d.trains);
+  const ncP = getCached('nowcast', GAS + '?nowcast=1', 10, 4, (d) => d && d.steps);
+  // 場所：まえに もらった ものが あれば すぐ つかう（なければ なかつぎを まつ）
+  const old = readCache('relay');
+  let loc = old && old.data && old.data.loc;
+  let relay;
+  if (!loc) { relay = await relayP; loc = (relay && relay.loc) || FALLBACK_LOC; }
+  const wName = 'weather-' + loc.lat + ',' + loc.lon;
+  const [weather, relay2, nc] = await Promise.all([
+    getCached(wName, wUrl(loc), 10, 10, (d) => d && d.hourly && d.daily), relayP, ncP
   ]);
+  relay = relay2;
   let widget;
   if (!weather) {
     widget = new ListWidget(); widget.backgroundColor = C.bg;

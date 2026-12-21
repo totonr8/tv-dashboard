@@ -5,14 +5,15 @@
 
 | 表示 | どこから |
 |---|---|
-| 天気・気温・グラフ・週間・自転車・かさ・服装・風 | Open-Meteo（無料・登録なし） |
+| きょうの天気・最高/最低・降水確率 | 気象庁の天気予報（京都府南部・京都）を GAS 経由で。とれないときは Open-Meteo |
+| 気温グラフ・時間ごと・週間・自転車・風 | Open-Meteo（無料・登録なし） |
 | 黄砂 | Open-Meteo 大気質（dust） |
 | 電車・ニュース・注意報 | Google Apps Script（下の手順2）経由で Yahoo!路線情報 / Yahoo!ニュースRSS / 気象庁 |
 
 ## ためし表示
 
 - `index.html?demo=1` … サンプルデータで表示
-- `&date=2027-03-31T07:10` … 日付と時刻をずらして表示（季節・行事の確認用）
+- `&date=2027-01-15T07:10` … 日付と時刻をずらして表示（季節・行事の確認用）
 - `&season=summer` `&weather=rain` `&event=halloween` … 背景を強制
 
 ## 手順1：GitHub Pages で公開する
@@ -23,7 +24,7 @@
 3. リポジトリの Settings → Pages → Branch を `main` / `(root)` にして Save
 4. 数分で `https://ユーザー名.github.io/tv-dashboard/` で見られるようになる
 
-> Public なので、誕生日はファイルに書かず、URLの最後に `?bd=3-31` をつけて開きます。
+> Public なので、誕生日はファイルに書かず、URLの最後に `?bd=1-15` をつけて開きます。
 
 ## 手順2：電車・ニュース用の中つぎ（Google Apps Script）
 
@@ -34,13 +35,18 @@
    - 実行ユーザー：自分 ／ アクセスできるユーザー：全員
 5. 出てきた URL（`https://script.google.com/macros/s/…/exec`）を
    `js/config.js` の `gasUrl` に貼る（または URL に `&gas=…` でつける）
+6. 天気をみる場所は、公開しないように GAS の **スクリプト プロパティ** に入れる
+   - ⚙ プロジェクトの設定 → スクリプト プロパティ → 「スクリプト プロパティを追加」
+   - `LAT`（緯度）・`LON`（経度）・`PLACE_NAME`（なまえ、なくてもよい）
+   - 入れていないときは 京都市役所 のあたりになる
+7. コードを かえたときは「デプロイ → デプロイを管理 → ✏️ → バージョン：新バージョン → デプロイ」（URLは そのまま）
 
 ## 手順3：テレビで開く
 
 テレビで開くURL：
 
 ```
-https://ユーザー名.github.io/tv-dashboard/?bd=3-31
+https://ユーザー名.github.io/tv-dashboard/?bd=1-15
 ```
 
 - Google Play からブラウザアプリ（例：TV Bro、Fully Kiosk Browser）を入れて、このURLを開く／ホームに置く
@@ -67,7 +73,7 @@ https://ユーザー名.github.io/tv-dashboard/?bd=3-31
 
 ## 設定（js/config.js）
 
-場所（緯度経度）、気温差の色づけ（`tempGap`）、自転車の時間（`bikeHours`）、雨とみなす目安など。
+気温差の色づけ（`tempGap`）、自転車の時間（`bikeHours`）、雨とみなす目安など。
 
 ## 判定ルール（かんたんメモ）
 

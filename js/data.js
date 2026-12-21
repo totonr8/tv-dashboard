@@ -109,7 +109,7 @@
   }
 
   /* Open-Meteo（＋黄砂・注意報）から画面用データを作る */
-  function buildWeather(raw, dust, warn, now) {
+  function buildWeather(raw, dust, warn, now, jma) {
     var days = splitDays(raw);
     var D = raw.daily;
     var todayKey = ymd(now);
@@ -117,7 +117,24 @@
     if (ti < 0) ti = 0;
     var tHours = days[D.time[ti]] || [];
     var hi = Math.round(D.temperature_2m_max[ti]), lo = Math.round(D.temperature_2m_min[ti]);
+    // 気象庁の きょうの予報（なかつぎ から）
+    var J = null;
+    if (jma && jma.days) jma.days.forEach(function (x) { if (x.date === todayKey) J = x; });
+    if (J && J.hi != null) hi = J.hi;
+    if (J && J.lo != null) lo = J.lo;
     var kind = dayKind(tHours, hi, lo, warn);
+    if (J && J.kind) {
+      kind = J.kind;
+      if (kind === 'rain' && warn && warn.heavyrain) kind = 'heavyrain';
+      if (kind === 'snow' && warn && warn.heavysnow) kind = 'heavysnow';
+      if (kind === 'sun' || kind === 'suncloud' || kind === 'cloud') {
+        var mw = 0; tHours.forEach(function (x) { if (x.h >= 6 && x.wind > mw) mw = x.wind; });
+        if ((warn && warn.wind) || mw >= 10) kind = 'wind';
+        else if (hi >= 35) kind = 'veryhot';
+        else if (hi >= 30) kind = 'hot';
+        else if (lo < 0) kind = 'cold';
+      }
+    }
 
     var day = tHours.filter(function (x) { return x.h >= 6 && x.h <= 23; });
     // 天気の説明文
@@ -134,10 +151,12 @@
     else label = dry + ' ときどき ' + wword;
     if (kind === 'heavyrain') label = 'おおあめ';
     if (kind === 'heavysnow') label = 'おおゆき';
+    if (J && J.label) label = J.label;
 
     // かさ
     var wetRuns = runs(day, function (x) { return isWetHour(x) ? 'w' : 'd'; }).filter(function (r) { return r.key === 'w'; });
     var sumMm = D.precipitation_sum[ti] || 0, maxPop = D.precipitation_probability_max[ti] || 0;
+    if (J && J.pop != null) maxPop = J.pop;
     var umb;
     if (!wetHours.length && maxPop < 50) umb = { type: 'none', text: 'かさ いらない', sub: 'ふらない よそう' };
     else if (!wetHours.length) umb = { type: 'fold', text: 'おりたたみ傘', sub: 'ねんのため（' + maxPop + '%）' };
@@ -184,7 +203,7 @@
     }
 
     return {
-      today: { kind: kind, label: label, hi: hi, lo: lo, pop: maxPop, umbrella: umb, bike: bike, clothes: clothes(hi), wind: wind, kosa: kosa },
+      today: { src: J ? 'jma' : 'model', kind: kind, label: label, hi: hi, lo: lo, pop: maxPop, umbrella: umb, bike: bike, clothes: clothes(hi), wind: wind, kosa: kosa },
       chart: chart, week: week, timeline: timeline(raw, now)
     };
   }
@@ -196,15 +215,15 @@
       return r.json();
     });
   }
-  function fetchForecast() {
-    var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + C.lat + '&longitude=' + C.lon +
+  function fetchForecast(loc) {
+    var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
       '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum' +
       '&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=8';
     return getJSON(u);
   }
-  function fetchDust() {
-    var u = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + C.lat + '&longitude=' + C.lon +
+  function fetchDust(loc) {
+    var u = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + loc.lat + '&longitude=' + loc.lon +
       '&hourly=dust&timezone=Asia%2FTokyo&forecast_days=2';
     return getJSON(u).catch(function () { return null; });
   }

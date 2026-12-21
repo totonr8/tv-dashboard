@@ -21,7 +21,8 @@
   function now() { return new Date(Date.now() + offset); }
 
   /* ---------- 状態 ---------- */
-  var S = { raw: null, dust: null, relay: null, weatherErr: false, relayErr: false, weatherAt: null };
+  var S = { raw: null, dust: null, relay: null, weatherErr: false, relayErr: false, weatherAt: null, loc: null };
+  try { S.loc = JSON.parse(localStorage.getItem('loc') || 'null'); } catch (e) { /* なし */ }
 
   /* ---------- 画面サイズ合わせ ---------- */
   var PORTRAIT = false;
@@ -237,7 +238,7 @@
     var d = now();
     var W = null;
     if (S.raw) {
-      try { W = Data.buildWeather(S.raw, S.dust, Data.warnFlags(S.relay && S.relay.warnings), d); }
+      try { W = Data.buildWeather(S.raw, S.dust, Data.warnFlags(S.relay && S.relay.warnings), d, S.relay && S.relay.jma); }
       catch (e) { W = null; if (window.console) console.error(e); }
     }
     var season = Q.season || seasonOf(d);
@@ -347,6 +348,7 @@
 
     // 足もと
     var foot = DEMO ? '※ サンプル表示です' : (S.weatherAt ? 'てんき こうしん ' + S.weatherAt : '');
+    if (!DEMO && W && W.today.src === 'jma') foot += '（きょうの よほう：気象庁）';
     if (S.relayErr) foot += '（でんしゃ・ニュース：とれなかった）';
     if (foot) o.push('<div class="foot">' + foot + '</div>');
 
@@ -357,7 +359,8 @@
   function hm(d) { return d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
   function loadWeather() {
     if (DEMO) { S.raw = window.Demo.forecast(now(), Q.demowx, Q.demowx ? (Q.season || seasonOf(now())) : null, Q.hot ? +Q.hot : 0); S.dust = window.Demo.dust; render(); return; }
-    Promise.all([Data.fetchForecast(), Data.fetchDust()]).then(function (r) {
+    var loc = S.loc || C.fallbackLoc;
+    Promise.all([Data.fetchForecast(loc), Data.fetchDust(loc)]).then(function (r) {
       S.raw = r[0]; S.dust = r[1]; S.weatherErr = false; S.weatherAt = hm(new Date());
       try { localStorage.setItem('wx', JSON.stringify({ raw: S.raw, dust: S.dust, at: S.weatherAt })); } catch (e) { /* なし */ }
       render();
@@ -371,7 +374,16 @@
   }
   function loadRelay() {
     if (DEMO) { S.relay = window.Demo.relayFor(Q.demowx); render(); return; }
-    Data.fetchRelay().then(function (r) { if (r) S.relay = r; S.relayErr = false; render(); })
+    Data.fetchRelay().then(function (r) {
+      if (r) S.relay = r; S.relayErr = false;
+      // 場所は なかつぎ から。かわったら 天気を とりなおす
+      if (r && r.loc && (!S.loc || S.loc.lat !== r.loc.lat || S.loc.lon !== r.loc.lon)) {
+        S.loc = { lat: r.loc.lat, lon: r.loc.lon };
+        try { localStorage.setItem('loc', JSON.stringify(S.loc)); } catch (e) { /* なし */ }
+        loadWeather();
+      }
+      render();
+    })
       .catch(function () { S.relayErr = true; render(); });
   }
 

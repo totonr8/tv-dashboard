@@ -1,15 +1,15 @@
 /* ここだけ書きかえれば設定を変えられます */
 window.CONFIG = {
-  // 天気をとる場所（京都市西京区あたり）
-  lat: 34.98,
-  lon: 135.69,
+  // 天気をとる場所は なかつぎ（GAS）の「スクリプト プロパティ」に入れています（ここには書かない）。
+  // なかつぎから とれないときだけ、この場所（京都市役所のあたり）を つかいます。
+  fallbackLoc: { lat: 35.0116, lon: 135.7681 },
 
   // Google Apps Script のURL（電車・ニュース・注意報）。README の手順で作ったURLを貼る。
   // 空のままだと、電車とニュースは「せってい まだ」と表示されます。
   gasUrl: 'https://script.google.com/macros/s/AKfycbyH3unGuG35ldc7bVOK1W_pOC8Lrjcp5B_TJgVpwiRIwvi0HIEr8ZOBdn3BW-M/exec',
 
   // おたんじょうび（月-日）。公開リポジトリに書かないよう、ふだんは空にして
-  // テレビで開くURLの最後に ?bd=3-31 のようにつけます。
+  // テレビで開くURLの最後に ?bd=1-15 のようにつけます。
   birthday: '',
 
   // 週間天気で「きょうより N°以上 あたたかい／さむい」日に色をつける N

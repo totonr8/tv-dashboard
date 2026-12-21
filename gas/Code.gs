@@ -1,7 +1,12 @@
 /**
  * あさのダッシュボード用 中つぎ（Google Apps Script）
- * 電車の運行情報・ニュース見出し・気象庁の注意報をまとめて JSON で返します。
+ * 電車の運行情報・ニュース見出し・気象庁の予報と注意報・雨雲（ナウキャスト）をまとめて JSON で返します。
  * デプロイ：「ウェブアプリ」／実行ユーザー「自分」／アクセス「全員」
+ *
+ * 天気をみる場所は、このファイルには書かずに「スクリプト プロパティ」に入れます。
+ *   ⚙ プロジェクトの設定 → スクリプト プロパティ → 追加
+ *     LAT（緯度） / LON（経度） / PLACE_NAME（なまえ。なくてもよい）
+ *   入れていないときは 京都市役所 のあたりになります。
  */
 
 // 電車（Yahoo!路線情報のページ）
@@ -31,6 +36,19 @@ var KANSAI_TV = [
 var JMA_URL = 'https://www.jma.go.jp/bosai/warning/data/warning/260000.json';
 var JMA_AREA = '2610000'; // 京都市
 
+// 気象庁 天気予報（京都府 南部 ／ 気温は 京都）
+var JMA_FC_URL = 'https://www.jma.go.jp/bosai/forecast/data/forecast/260000.json';
+var JMA_FC_AREA = '260010';   // 京都府 南部
+var JMA_FC_TEMP = '61286';    // 京都
+
+// 天気をみる場所（スクリプト プロパティから）
+function place() {
+  var p = PropertiesService.getScriptProperties();
+  var lat = parseFloat(p.getProperty('LAT')), lon = parseFloat(p.getProperty('LON'));
+  if (isNaN(lat) || isNaN(lon)) return { name: '京都市', lat: 35.0116, lon: 135.7681 };
+  return { name: p.getProperty('PLACE_NAME') || '', lat: lat, lon: lon };
+}
+
 function doGet(e) {
   var cache = CacheService.getScriptCache();
   if (e && e.parameter && e.parameter.nowcast) {   // あめ もうすぐ（ウィジェット用）
@@ -44,6 +62,8 @@ function doGet(e) {
     news: safe(getNews, []),
     kansai: safe(getKansai, []),
     warnings: safe(getWarnings, []),
+    jma: safe(getJmaForecast, null),
+    loc: place(),
     at: new Date().toISOString()
   });
   if (!hit) cache.put('all', body, 240); // 4分
@@ -130,7 +150,7 @@ function getWarnings() {
   var codes = [];
   (j.areaTypes || []).forEach(function (t) {
     (t.areas || []).forEach(function (a) {
-      if (a.code !== JMA_AREA && a.code !== '2611100') return;
+      if (a.code !== JMA_AREA) return;
       (a.warnings || []).forEach(function (w) {
         if (w.code && w.status !== '解除' && w.status !== '発表警報・注意報はなし' && codes.indexOf(w.code) < 0) codes.push(w.code);
       });
@@ -139,13 +159,83 @@ function getWarnings() {
   return codes;
 }
 
+/* ---------- 気象庁の 天気予報（きょう・あした） ---------- */
+function getJmaForecast() {
+  var j = JSON.parse(fetchText(JMA_FC_URL))[0];
+  var ts = j.timeSeries;
+  var area = function (t, code) { return t.areas.filter(function (a) { return a.area.code === code; })[0]; };
+  var dkey = function (iso) { return iso.slice(0, 10); };
+  var wx = area(ts[0], JMA_FC_AREA), pp = area(ts[1], JMA_FC_AREA), tp = area(ts[2], JMA_FC_TEMP);
+  var days = [];
+  ts[0].timeDefines.forEach(function (t, i) {
+    if (i > 1) return;
+    var key = dkey(t);
+    var pops = [];
+    ts[1].timeDefines.forEach(function (u, k) {
+      if (dkey(u) === key && pp.pops[k] !== '') pops.push({ h: +u.slice(11, 13), pop: +pp.pops[k] });
+    });
+    var hi = null, lo = null;
+    ts[2].timeDefines.forEach(function (u, k) {
+      if (dkey(u) !== key) return;
+      if (u.slice(11, 13) === '09') hi = +tp.temps[k]; else lo = +tp.temps[k];
+    });
+    if (lo !== null && hi !== null && lo === hi) lo = null;   // 朝の さいていが もう すぎた ときは 同じ数字が はいっている
+    var text = String(wx.weathers[i] || '');
+    var maxPop = pops.length ? Math.max.apply(null, pops.map(function (x) { return x.pop; })) : null;
+    var dayPops = pops.filter(function (x) { return x.h >= 6 && x.h < 18; });   // アイコンは ひるまの 雨で きめる
+    var dayPop = dayPops.length ? Math.max.apply(null, dayPops.map(function (x) { return x.pop; })) : maxPop;
+    days.push({
+      date: key, code: wx.weatherCodes[i], text: text.replace(/\u3000/g, ' '),
+      label: kidWeather(text), kind: jmaKind(+wx.weatherCodes[i], text, dayPop),
+      hi: hi, lo: lo, pop: maxPop, pops: pops
+    });
+  });
+  return { at: j.reportDatetime, office: j.publishingOffice, days: days };
+}
+
+function jmaKind(c, text, maxPop) {
+  if (text.indexOf('雷') >= 0) return 'thunder';
+  var g = Math.floor(c / 100);
+  if (g === 4) return [405, 406, 407, 425].indexOf(c) >= 0 ? 'heavysnow' : 'snow';
+  if (g === 3) return [306, 308, 328].indexOf(c) >= 0 ? 'heavyrain' : 'rain';
+  // はれ・くもり でも ひるまに 雨（雪）が ふりそうなら 傘の アイコン
+  if (maxPop !== null && maxPop >= 50) {
+    if (text.indexOf('雪') >= 0 && text.indexOf('雨') < 0) return 'snow';
+    if (text.indexOf('雨') >= 0) return 'rain';
+  }
+  if ([101, 110, 111, 132, 201, 210, 211, 223].indexOf(c) >= 0) return 'suncloud';
+  return g === 1 ? 'sun' : 'cloud';
+}
+
+// 「晴れ　後　くもり　夜遅く　雨」→「はれ のち くもり よるおそく あめ」
+function kidWeather(text) {
+  var tk = String(text).split(/[\u3000 ]+/).filter(function (x) { return x; });
+  // 「所により …」は 雨・雪・雷 が ないなら はぶく（つぎの「後」「時々」まで）
+  var out = [], i = 0;
+  while (i < tk.length) {
+    if (tk[i] === '所により') {
+      var j = i + 1; while (j < tk.length && tk[j] !== '後' && tk[j] !== '時々') j++;
+      var part = tk.slice(i, j).join('');
+      if (/雨|雪|雷/.test(part)) out = out.concat(tk.slice(i, j));
+      i = j; continue;
+    }
+    out.push(tk[i]); i++;
+  }
+  var R = [['晴れ', 'はれ'], ['晴', 'はれ'], ['曇り', 'くもり'], ['大雨', 'おおあめ'], ['大雪', 'おおゆき'], ['雷', 'かみなり'],
+    ['雨', 'あめ'], ['雪', 'ゆき'], ['霧', 'きり'], ['後', 'のち'], ['時々', 'ときどき'], ['一時', 'いちじ'], ['所により', 'ところにより'],
+    ['夜遅く', 'よるおそく'], ['夜のはじめ頃', 'よるのはじめ'], ['昼前', 'ひるまえ'], ['昼過ぎ', 'ひるすぎ'], ['昼頃', 'おひるごろ'],
+    ['夕方', 'ゆうがた'], ['明け方', 'あけがた'], ['朝晩', 'あさばん'], ['朝', 'あさ'], ['夜', 'よる'], ['日中', 'にっちゅう'],
+    ['山沿い', 'やまぞい'], ['暴風', 'ぼうふう'], ['激しく', 'はげしく'], ['強く', 'つよく'], ['降る', 'ふる'], ['伴う', 'ともなう'], ['止む', 'やむ']];
+  return out.map(function (w) { R.forEach(function (r) { w = w.split(r[0]).join(r[1]); }); return w; }).join(' ');
+}
+
 /* エディタで「実行」してログを見る用 */
 function test() {
-  console.log(JSON.stringify({ trains: getTrains(), news: getNews(), kansai: getKansai(), warnings: getWarnings(), nowcast: getNowcast() }, null, 2));
+  console.log(JSON.stringify({ trains: getTrains(), news: getNews(), kansai: getKansai(), warnings: getWarnings(), jma: getJmaForecast(), loc: place(), nowcast: getNowcast() }, null, 2));
 }
 
 /* ===== あめ ナウキャスト（気象庁の 高解像度降水ナウキャスト を 1点だけ よむ） ===== */
-var NOW_LAT = 34.98, NOW_LON = 135.69, NOW_Z = 10;
+var NOW_Z = 10;
 var JMA_NOWC = 'https://www.jma.go.jp/bosai/jmatile/data/nowc/';
 
 // mm/h のめやす（気象庁の色）
@@ -155,8 +245,9 @@ var NOW_COLORS = [
 ];
 
 function getNowcast() {
-  var n = Math.pow(2, NOW_Z), rad = NOW_LAT * Math.PI / 180;
-  var fx = (NOW_LON + 180) / 360 * n, fy = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+  var pl = place();
+  var n = Math.pow(2, NOW_Z), rad = pl.lat * Math.PI / 180;
+  var fx = (pl.lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
   var tx = Math.floor(fx), ty = Math.floor(fy), px = Math.floor((fx - tx) * 256), py = Math.floor((fy - ty) * 256);
 
   var obs = JSON.parse(fetchText(JMA_NOWC + 'targetTimes_N1.json'))[0];
